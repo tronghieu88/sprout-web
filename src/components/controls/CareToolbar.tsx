@@ -1,13 +1,34 @@
-import { Droplets, FastForward, Moon, Sparkles, Sprout, Sun, Thermometer } from 'lucide-react';
+import {
+  Cloud,
+  CloudRain,
+  Droplets,
+  FastForward,
+  MapPin,
+  Moon,
+  Sparkles,
+  Sprout,
+  Sun,
+  Thermometer,
+  Wind,
+} from 'lucide-react';
 import type { CareAction, EnvironmentSnapshot } from 'floragen';
-import type { EnvControlMode, TimeScale } from '@/store/settingsStore';
+import type { WeatherMode, WeatherType } from '@/services/weather';
+import type { DayPeriodMode, EnvControlMode, TimeScale } from '@/store/settingsStore';
 
 interface CareToolbarProps {
   environment: EnvironmentSnapshot;
   envMode: EnvControlMode;
   timeScale: TimeScale;
+  weather: WeatherType;
+  weatherMode: WeatherMode;
+  dayMode: DayPeriodMode;
+  isNight: boolean;
+  liveWeatherError: string | null;
   onEnvModeChange: (mode: EnvControlMode) => void;
   onTimeScaleChange: (scale: TimeScale) => void;
+  onWeatherModeChange: (mode: WeatherMode) => void;
+  onManualWeatherChange: (weather: WeatherType) => void;
+  onDayModeChange: (mode: DayPeriodMode) => void;
   onCare: (action: CareAction) => void;
   onEnvironmentChange: (patch: Partial<EnvironmentSnapshot>) => void;
   disabled?: boolean;
@@ -15,37 +36,61 @@ interface CareToolbarProps {
 
 const SPEED_OPTIONS: { value: TimeScale; label: string; hint: string }[] = [
   { value: 1, label: '1x', hint: 'Thời gian thực' },
-  { value: 10, label: '10x', hint: '1 phút = 10 phút' },
-  { value: 60, label: '60x', hint: '1 phút = 1 giờ' },
-  { value: 360, label: '360x', hint: '1 phút = 6 giờ' },
+  { value: 10, label: '10x', hint: '1p = 10p' },
+  { value: 60, label: '60x', hint: '1p = 1h' },
+  { value: 360, label: '360x', hint: '1p = 6h' },
+];
+
+const WEATHER_OPTIONS: { type: WeatherType; label: string; icon: React.ReactNode }[] = [
+  { type: 'sunny', label: 'Nắng', icon: <Sun className="h-3 w-3 text-amber-500" /> },
+  { type: 'cloudy', label: 'Mây', icon: <Cloud className="h-3 w-3 text-slate-500" /> },
+  { type: 'rainy', label: 'Mưa', icon: <CloudRain className="h-3 w-3 text-sky-500" /> },
+  { type: 'breezy', label: 'Gió', icon: <Wind className="h-3 w-3 text-teal-500" /> },
 ];
 
 export function CareToolbar({
   environment,
   envMode,
   timeScale,
+  weather,
+  weatherMode,
+  dayMode,
+  isNight,
+  liveWeatherError,
   onEnvModeChange,
   onTimeScaleChange,
+  onWeatherModeChange,
+  onManualWeatherChange,
+  onDayModeChange,
   onCare,
   onEnvironmentChange,
   disabled = false,
 }: CareToolbarProps) {
+  const weatherOptions = WEATHER_OPTIONS.map((opt) =>
+    opt.type === 'sunny' && isNight
+      ? {
+          ...opt,
+          label: 'Quang',
+          icon: <Sparkles className="h-3 w-3 text-indigo-400" />,
+        }
+      : opt
+  );
   return (
-    <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-4">
+    <section className="rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-sm space-y-3">
       {/* Primary Care Actions */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-1.5 flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
             Chăm sóc cây
           </h2>
-          <span className="text-[11px] text-stone-400">Tác động trực tiếp lên Floragen</span>
+          <span className="text-[11px] text-stone-400">Floragen Engine</span>
         </div>
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             disabled={disabled}
             onClick={() => onCare('water')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-sky-800 transition hover:bg-sky-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-2 py-2 text-[11px] font-medium whitespace-nowrap text-sky-800 transition hover:bg-sky-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Droplets className="h-4 w-4 text-sky-600" />
             <span>Tưới nước</span>
@@ -55,7 +100,7 @@ export function CareToolbar({
             type="button"
             disabled={disabled}
             onClick={() => onCare('fertilize')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2 py-2 text-[11px] font-medium whitespace-nowrap text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Sprout className="h-4 w-4 text-emerald-600" />
             <span>Bón phân</span>
@@ -65,7 +110,7 @@ export function CareToolbar({
             type="button"
             disabled={disabled}
             onClick={() => onCare('super_fertilize')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-amber-800 transition hover:bg-amber-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-medium whitespace-nowrap text-amber-800 transition hover:bg-amber-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4 text-amber-600" />
             <span>Dinh dưỡng+</span>
@@ -73,8 +118,79 @@ export function CareToolbar({
         </div>
       </div>
 
+      {/* Weather Section */}
+      <div className="border-t border-stone-100 pt-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide whitespace-nowrap text-stone-500">
+            Thời tiết
+          </span>
+          <div className="inline-flex shrink-0 rounded-lg bg-stone-100 p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => onWeatherModeChange('auto')}
+              className={`rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                weatherMode === 'auto'
+                  ? 'bg-white text-emerald-800 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              Chu kỳ
+            </button>
+            <button
+              type="button"
+              onClick={() => onWeatherModeChange('live')}
+              title="Lấy thời tiết thực tế theo vị trí của bạn"
+              className={`inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                weatherMode === 'live'
+                  ? 'bg-white text-sky-700 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <MapPin className="h-2.5 w-2.5" />
+              <span>Thực tế</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onWeatherModeChange('manual')}
+              className={`rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                weatherMode === 'manual'
+                  ? 'bg-white text-emerald-800 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              Chọn
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-4 gap-1">
+          {weatherOptions.map((w) => {
+            const active = weather === w.type;
+            return (
+              <button
+                key={w.type}
+                type="button"
+                onClick={() => onManualWeatherChange(w.type)}
+                className={`flex items-center justify-center gap-1 rounded-lg border py-1 text-[11px] font-medium whitespace-nowrap transition ${
+                  active
+                    ? 'border-emerald-500 bg-emerald-50/80 text-emerald-900'
+                    : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                {w.icon}
+                <span>{w.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {liveWeatherError && (
+          <p className="text-[10px] text-amber-700">{liveWeatherError}</p>
+        )}
+      </div>
+
       {/* Environment Mode: Auto (Browser) vs Manual */}
-      <div className="border-t border-stone-100 pt-3 space-y-2.5">
+      <div className="border-t border-stone-100 pt-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide whitespace-nowrap text-stone-500">
             Môi trường
@@ -84,7 +200,7 @@ export function CareToolbar({
               type="button"
               onClick={() => onEnvModeChange('auto')}
               title="Tự động cập nhật theo giờ & hoạt động trình duyệt"
-              className={`rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition ${
+              className={`rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
                 envMode === 'auto'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-stone-500 hover:text-stone-700'
@@ -95,13 +211,62 @@ export function CareToolbar({
             <button
               type="button"
               onClick={() => onEnvModeChange('manual')}
-              className={`rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition ${
+              className={`rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
                 envMode === 'manual'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
               Chỉnh tay
+            </button>
+          </div>
+        </div>
+
+        {/* Day / Night Period Switch */}
+        <div className="flex items-center justify-between gap-2 text-xs text-stone-600">
+          <span className="flex items-center gap-1.5 whitespace-nowrap">
+            {isNight ? (
+              <Moon className="h-3.5 w-3.5 text-indigo-500" />
+            ) : (
+              <Sun className="h-3.5 w-3.5 text-amber-500" />
+            )}
+            <span>Ngày / Đêm</span>
+          </span>
+          <div className="inline-flex shrink-0 rounded-lg bg-stone-100 p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => onDayModeChange('auto')}
+              className={`rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                dayMode === 'auto'
+                  ? 'bg-white text-emerald-800 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              Tự động
+            </button>
+            <button
+              type="button"
+              onClick={() => onDayModeChange('day')}
+              className={`inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                dayMode === 'day'
+                  ? 'bg-white text-amber-700 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <Sun className="h-2.5 w-2.5" />
+              <span>Ngày</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDayModeChange('night')}
+              className={`inline-flex items-center gap-0.5 rounded-md px-2 py-0.5 font-medium whitespace-nowrap transition ${
+                dayMode === 'night'
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <Moon className="h-2.5 w-2.5" />
+              <span>Đêm</span>
             </button>
           </div>
         </div>
@@ -128,7 +293,7 @@ export function CareToolbar({
           />
         </div>
 
-        {/* Temp slider (maps 0-100 normalized Floragen tempLevel <-> 10°C-40°C display) */}
+        {/* Temp slider */}
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs text-stone-600">
             <span className="flex items-center gap-1.5">
@@ -153,7 +318,7 @@ export function CareToolbar({
         </div>
 
         {/* Resting Cycle toggle */}
-        <div className="flex items-center justify-between pt-0.5 text-xs text-stone-600">
+        <div className="flex items-center justify-between text-xs text-stone-600">
           <span className="flex items-center gap-1.5">
             <Moon className="h-3.5 w-3.5 text-indigo-500" />
             Chu kỳ nghỉ ngơi
@@ -175,7 +340,7 @@ export function CareToolbar({
         </div>
 
         {/* Simulation Speed (Time Scale) */}
-        <div className="border-t border-stone-100 pt-2.5 space-y-1.5">
+        <div className="border-t border-stone-100 pt-2 space-y-1">
           <div className="flex items-center justify-between gap-2 text-xs text-stone-600">
             <span className="flex items-center gap-1.5 whitespace-nowrap">
               <FastForward className="h-3.5 w-3.5 text-emerald-600" />

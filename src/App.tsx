@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CareAction } from 'floragen';
 import { usePlantStore } from '@/store/plantStore';
-import { useSettingsStore } from '@/store/settingsStore';
+import {
+  useSettingsStore,
+  type DayPeriodMode,
+  type TimeScale,
+} from '@/store/settingsStore';
 import {
   computeAtmosphere,
   getCurrentLocalHourFloat,
@@ -9,6 +13,11 @@ import {
   startBrowserEnvObserver,
   type AtmosphereState,
 } from '@/services/browserEnv';
+import {
+  applyWeatherToEnvironment,
+  type WeatherMode,
+  type WeatherType,
+} from '@/services/weather';
 import { PlantViewport } from '@/components/terrarium/PlantViewport';
 import { CareToolbar } from '@/components/controls/CareToolbar';
 import {
@@ -25,20 +34,34 @@ export function App() {
   const {
     plant,
     soilMoisture,
+    weather,
+    liveWeatherError,
     events,
     environment,
     isLoading,
     initOrRestore,
     syncOffline,
     syncLive,
+    refreshWeather,
     applyCare,
     updateEnvironment,
     fastForwardHours,
     resetPlant,
   } = usePlantStore();
 
-  const { potStyle, envMode, timeScale, setPotStyle, setEnvMode, setTimeScale } =
-    useSettingsStore();
+  const {
+    potStyle,
+    envMode,
+    timeScale,
+    weatherMode,
+    dayMode,
+    setPotStyle,
+    setEnvMode,
+    setTimeScale,
+    setWeatherMode,
+    setManualWeather,
+    setDayMode,
+  } = useSettingsStore();
 
   const [atmosphere, setAtmosphere] = useState<AtmosphereState>(() =>
     computeAtmosphere(getCurrentLocalHourFloat())
@@ -47,7 +70,11 @@ export function App() {
   const [devOverride, setDevOverride] = useState<DevVisualOverride | null>(null);
 
   useEffect(() => {
-    void initOrRestore();
+    void initOrRestore().then(() => {
+      if (useSettingsStore.getState().weatherMode === 'live') {
+        void refreshWeather();
+      }
+    });
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -67,14 +94,39 @@ export function App() {
       window.clearInterval(liveTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [initOrRestore, syncOffline, syncLive, timeScale]);
+  }, [initOrRestore, syncOffline, syncLive, refreshWeather, timeScale]);
+
+  // Periodically refresh real-world weather if user opted into 'live' mode
+  useEffect(() => {
+    if (weatherMode !== 'live') return;
+    const weatherTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshWeather();
+      }
+    }, 15 * 60_000);
+    return () => window.clearInterval(weatherTimer);
+  }, [weatherMode, refreshWeather]);
 
   useEffect(() => {
     const stop = startBrowserEnvObserver((sample) => {
       setAtmosphere(sample.atmosphere);
-      if (useSettingsStore.getState().envMode === 'auto') {
+      const settings = useSettingsStore.getState();
+      if (settings.envMode === 'auto') {
         const currentEnv = usePlantStore.getState().environment;
-        updateEnvironment(sampleToEnvironmentSnapshot(sample, currentEnv));
+        const simPlant = usePlantStore.getState().plant;
+        const nextAtmo =
+          settings.dayMode === 'day'
+            ? computeAtmosphere(12)
+            : settings.dayMode === 'night'
+              ? computeAtmosphere(23)
+              : settings.timeScale > 1 && simPlant
+                ? computeAtmosphere(
+                    getCurrentLocalHourFloat(new Date(simPlant.lastUpdatedAt))
+                  )
+                : sample.atmosphere;
+        updateEnvironment(
+          sampleToEnvironmentSnapshot({ ...sample, atmosphere: nextAtmo }, currentEnv)
+        );
       }
     });
     return stop;
@@ -91,6 +143,52 @@ export function App() {
     [applyCare]
   );
 
+  const handleTimeScaleChange = useCallback(
+    async (scale: TimeScale) => {
+      await syncLive();
+      setTimeScale(scale);
+    },
+    [syncLive, setTimeScale]
+  );
+
+  const handleWeatherModeChange = useCallback(
+    async (mode: WeatherMode) => {
+      setWeatherMode(mode);
+      await refreshWeather();
+    },
+    [setWeatherMode, refreshWeather]
+  );
+
+  const handleManualWeatherChange = useCallback(
+    async (nextWeather: WeatherType) => {
+      setManualWeather(nextWeather);
+      setWeatherMode('manual');
+      await refreshWeather();
+    },
+    [setManualWeather, setWeatherMode, refreshWeather]
+  );
+
+  const handleDayModeChange = useCallback(
+    (mode: DayPeriodMode) => {
+      setDayMode(mode);
+      if (envMode === 'auto') {
+        const targetAtmo =
+          mode === 'day'
+            ? computeAtmosphere(12)
+            : mode === 'night'
+              ? computeAtmosphere(23)
+              : timeScale > 1 && plant
+                ? computeAtmosphere(getCurrentLocalHourFloat(new Date(plant.lastUpdatedAt)))
+                : atmosphere;
+        updateEnvironment({
+          lightLevel: targetAtmo.naturalLightLevel,
+          isRestingCycle: targetAtmo.isNight,
+        });
+      }
+    },
+    [setDayMode, envMode, timeScale, plant, atmosphere, updateEnvironment]
+  );
+
   const handlePlantNewSeed = useCallback(
     async (speciesId: string) => {
       setDevOverride(null);
@@ -102,7 +200,13 @@ export function App() {
   const activeAtmosphere =
     import.meta.env.DEV && devOverride?.hourOverride != null
       ? computeAtmosphere(devOverride.hourOverride)
-      : atmosphere;
+      : dayMode === 'day'
+        ? computeAtmosphere(12)
+        : dayMode === 'night'
+          ? computeAtmosphere(23)
+          : timeScale > 1 && plant
+            ? computeAtmosphere(getCurrentLocalHourFloat(new Date(plant.lastUpdatedAt)))
+            : atmosphere;
 
   const displayedPlant =
     import.meta.env.DEV && plant && devOverride
@@ -115,19 +219,22 @@ export function App() {
         }
       : plant;
 
-  const effectiveLight =
-    import.meta.env.DEV && devOverride?.hourOverride != null
-      ? activeAtmosphere.naturalLightLevel
-      : environment.lightLevel;
+  const baseEnvForDisplay =
+    (import.meta.env.DEV && devOverride?.hourOverride != null) ||
+    dayMode !== 'auto' ||
+    (timeScale > 1 && envMode === 'auto')
+      ? {
+          ...environment,
+          lightLevel: activeAtmosphere.naturalLightLevel,
+          isRestingCycle: activeAtmosphere.isNight,
+        }
+      : environment;
 
-  const effectiveResting =
-    import.meta.env.DEV && devOverride?.hourOverride != null
-      ? activeAtmosphere.isNight
-      : environment.isRestingCycle;
+  const weatherAdjustedEnv = applyWeatherToEnvironment(baseEnvForDisplay, weather);
 
   return (
-    <main className="min-h-screen flex flex-col justify-center px-4 py-5 sm:px-6 lg:h-screen lg:overflow-hidden">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+    <main className="min-h-screen flex flex-col justify-center px-4 py-4 sm:px-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
         <header className="flex flex-col items-center justify-between gap-1 text-center sm:flex-row sm:text-left">
           <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-emerald-900">
@@ -148,14 +255,22 @@ export function App() {
           </div>
         ) : (
           <div className="grid items-center gap-5 lg:grid-cols-[330px_minmax(0,1fr)_330px]">
-            {/* Left Column: Care & Environment + Customization */}
-            <div className="space-y-4 order-2 lg:order-1">
+            {/* Left Column: Care & Weather & Environment + Customization */}
+            <div className="space-y-3 order-2 lg:order-1">
               <CareToolbar
-                environment={environment}
+                environment={weatherAdjustedEnv}
                 envMode={envMode}
                 timeScale={timeScale}
+                weather={weather}
+                weatherMode={weatherMode}
+                dayMode={dayMode}
+                isNight={activeAtmosphere.isNight}
+                liveWeatherError={liveWeatherError}
                 onEnvModeChange={setEnvMode}
-                onTimeScaleChange={setTimeScale}
+                onTimeScaleChange={(scale) => void handleTimeScaleChange(scale)}
+                onWeatherModeChange={(mode) => void handleWeatherModeChange(mode)}
+                onManualWeatherChange={(w) => void handleManualWeatherChange(w)}
+                onDayModeChange={handleDayModeChange}
                 onCare={(action) => void handleCare(action)}
                 onEnvironmentChange={updateEnvironment}
                 disabled={displayedPlant.healthStatus === 'dead'}
@@ -175,9 +290,10 @@ export function App() {
                 plant={displayedPlant}
                 soilMoisture={soilMoisture}
                 atmosphere={activeAtmosphere}
+                weather={weather}
                 potStyle={potStyle}
-                lightLevel={effectiveLight}
-                isRestingCycle={effectiveResting}
+                lightLevel={weatherAdjustedEnv.lightLevel}
+                isRestingCycle={weatherAdjustedEnv.isRestingCycle}
                 careEffect={careEffect}
               />
             </div>

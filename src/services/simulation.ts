@@ -11,6 +11,12 @@ import {
   type SeedSpecies,
   type StepResult,
 } from 'floragen';
+import {
+  WEATHER_PROFILES,
+  applyWeatherToEnvironment,
+  getAutoWeatherForTimestamp,
+  type WeatherType,
+} from '@/services/weather';
 
 export const DEFAULT_ENVIRONMENT: EnvironmentSnapshot = {
   timestamp: Date.now(),
@@ -47,27 +53,32 @@ export function createInitialPlant(
 export const INITIAL_SOIL_MOISTURE = 75;
 
 /**
- * Sprout-level terrarium physics: evaporates soil moisture over elapsed hours.
- * - Daytime: bright sunlight and warmth accelerate water loss.
- * - Night / Resting cycle: dew retention keeps evaporation minimal and prevents
- *   moisture from dropping below a safe 25% overnight floor so users can sleep.
+ * Sprout-level terrarium physics: updates soil moisture over elapsed hours
+ * accounting for sunlight, warmth, overnight dew retention, and rain hydration.
  */
 export function evaporateSoilMoisture(
   currentMoisture: number,
   env: Pick<EnvironmentSnapshot, 'lightLevel' | 'tempLevel' | 'isRestingCycle'>,
-  elapsedHours: number
+  elapsedHours: number,
+  weather: WeatherType = 'sunny'
 ): number {
   if (elapsedHours <= 0) return currentMoisture;
 
+  const profile = WEATHER_PROFILES[weather];
+  if (profile.rainMoisturePerHour > 0) {
+    return Math.min(100, currentMoisture + profile.rainMoisturePerHour * elapsedHours);
+  }
+
   if (env.isRestingCycle) {
-    const nightLoss = (0.08 + (env.tempLevel / 100) * 0.1) * elapsedHours;
+    const nightLoss =
+      (0.08 + (env.tempLevel / 100) * 0.1) * profile.evapMultiplier * elapsedHours;
     const floor = Math.min(currentMoisture, 25);
     return Math.max(floor, Math.min(100, currentMoisture - nightLoss));
   }
 
   const sunFactor = (env.lightLevel / 100) * 0.9;
   const heatFactor = (env.tempLevel / 100) * 0.6;
-  const hourlyLoss = 0.4 + sunFactor + heatFactor;
+  const hourlyLoss = (0.4 + sunFactor + heatFactor) * profile.evapMultiplier;
   return Math.max(0, Math.min(100, currentMoisture - hourlyLoss * elapsedHours));
 }
 
@@ -88,24 +99,45 @@ export function applySoilMoistureToEnv(
 
 export function createOfflineEnvEstimator(
   baseEnv: EnvironmentSnapshot,
-  startMoisture = INITIAL_SOIL_MOISTURE
-): (timestamp: number) => EnvironmentSnapshot {
+  startMoisture = INITIAL_SOIL_MOISTURE,
+  seed = 42,
+  weatherOverride: WeatherType | null = null,
+  dayMode: 'auto' | 'day' | 'night' = 'auto'
+): {
+  estimator: (timestamp: number) => EnvironmentSnapshot;
+  getLastMoisture: () => number;
+  getLastWeather: () => WeatherType;
+} {
   let lastTs = baseEnv.timestamp;
   let moisture = startMoisture;
-  return (timestamp: number): EnvironmentSnapshot => {
+  let lastWeather: WeatherType =
+    weatherOverride ?? getAutoWeatherForTimestamp(baseEnv.timestamp, seed);
+
+  const estimator = (timestamp: number): EnvironmentSnapshot => {
     const dtHours = Math.max(0, (timestamp - lastTs) / 3_600_000);
     lastTs = timestamp;
     const hour = new Date(timestamp).getHours();
-    const isNight = hour >= 22 || hour < 6;
-    const env: EnvironmentSnapshot = {
+    const isNight =
+      dayMode === 'night' ? true : dayMode === 'day' ? false : hour >= 22 || hour < 6;
+    const weather = weatherOverride ?? getAutoWeatherForTimestamp(timestamp, seed);
+    lastWeather = weather;
+
+    const baseStepEnv: EnvironmentSnapshot = {
       ...baseEnv,
       timestamp,
       source: 'estimated',
-      lightLevel: isNight ? 10 : baseEnv.lightLevel,
+      lightLevel: isNight ? 10 : dayMode === 'day' ? 88 : baseEnv.lightLevel,
       isRestingCycle: isNight,
     };
-    moisture = evaporateSoilMoisture(moisture, env, dtHours);
-    return applySoilMoistureToEnv(env, moisture);
+    const weatherEnv = applyWeatherToEnvironment(baseStepEnv, weather);
+    moisture = evaporateSoilMoisture(moisture, weatherEnv, dtHours, weather);
+    return applySoilMoistureToEnv(weatherEnv, moisture);
+  };
+
+  return {
+    estimator,
+    getLastMoisture: () => moisture,
+    getLastWeather: () => lastWeather,
   };
 }
 
@@ -113,26 +145,34 @@ export function syncPlantOffline(
   plant: PlantState,
   baseEnv: EnvironmentSnapshot,
   now = Date.now(),
-  soilMoisture = INITIAL_SOIL_MOISTURE
-): StepResult & { soilMoisture: number } {
+  soilMoisture = INITIAL_SOIL_MOISTURE,
+  weatherOverride: WeatherType | null = null
+): StepResult & { soilMoisture: number; weather: WeatherType } {
+  const currentWeather =
+    weatherOverride ?? getAutoWeatherForTimestamp(now, plant.personality.seed);
   const elapsedMs = now - plant.lastUpdatedAt;
   if (elapsedMs < 60_000) {
-    return { state: plant, events: [], soilMoisture };
+    return { state: plant, events: [], soilMoisture, weather: currentWeather };
   }
   const species = getSpeciesById(plant.speciesId);
+  const tracker = createOfflineEnvEstimator(
+    { ...baseEnv, timestamp: plant.lastUpdatedAt },
+    soilMoisture,
+    plant.personality.seed,
+    weatherOverride
+  );
   const res = simulateOffline(
     plant,
     species,
     plant.lastUpdatedAt,
     now,
-    createOfflineEnvEstimator({ ...baseEnv, timestamp: plant.lastUpdatedAt }, soilMoisture)
+    tracker.estimator
   );
-  const nextMoisture = evaporateSoilMoisture(
-    soilMoisture,
-    baseEnv,
-    elapsedMs / 3_600_000
-  );
-  return { ...res, soilMoisture: nextMoisture };
+  return {
+    ...res,
+    soilMoisture: tracker.getLastMoisture(),
+    weather: tracker.getLastWeather(),
+  };
 }
 
 const MAX_SIM_CATCHUP_MS = 720 * 60 * 60 * 1000; // Cap at 30 simulated days per sync
@@ -148,55 +188,80 @@ export function syncPlantLive(
   now = Date.now(),
   timeScale = 1,
   lastRealSyncAt = plant.lastUpdatedAt,
-  soilMoisture = INITIAL_SOIL_MOISTURE
-): StepResult & { soilMoisture: number } {
+  soilMoisture = INITIAL_SOIL_MOISTURE,
+  weatherOverride: WeatherType | null = null,
+  dayMode: 'auto' | 'day' | 'night' = 'auto'
+): StepResult & { soilMoisture: number; weather: WeatherType } {
+  const activeWeather =
+    weatherOverride ??
+    getAutoWeatherForTimestamp(plant.lastUpdatedAt, plant.personality.seed);
+
   if (plant.healthStatus === 'dead') {
-    return { state: plant, events: [], soilMoisture };
+    return { state: plant, events: [], soilMoisture, weather: activeWeather };
   }
 
   const realElapsedMs = Math.max(0, now - lastRealSyncAt);
   const simElapsedMs = Math.min(realElapsedMs * timeScale, MAX_SIM_CATCHUP_MS);
   if (simElapsedMs < 60_000) {
-    return { state: plant, events: [], soilMoisture };
+    return { state: plant, events: [], soilMoisture, weather: activeWeather };
   }
 
   const targetSimTs = plant.lastUpdatedAt + simElapsedMs;
   const species = getSpeciesById(plant.speciesId);
   let current = plant;
   let nextMoisture = soilMoisture;
+  let nextWeather =
+    weatherOverride ?? getAutoWeatherForTimestamp(targetSimTs, plant.personality.seed);
   const allEvents = [];
 
   if (simElapsedMs >= 10 * 60_000) {
+    const tracker = createOfflineEnvEstimator(
+      { ...currentEnv, timestamp: current.lastUpdatedAt },
+      nextMoisture,
+      plant.personality.seed,
+      weatherOverride,
+      dayMode
+    );
     const offlineResult = simulateOffline(
       current,
       species,
       current.lastUpdatedAt,
       targetSimTs,
-      createOfflineEnvEstimator({ ...currentEnv, timestamp: current.lastUpdatedAt }, nextMoisture)
+      tracker.estimator
     );
     current = offlineResult.state;
     allEvents.push(...offlineResult.events);
-    nextMoisture = evaporateSoilMoisture(
-      nextMoisture,
-      currentEnv,
-      (current.lastUpdatedAt - plant.lastUpdatedAt) / 3_600_000
-    );
+    nextMoisture = tracker.getLastMoisture();
+    nextWeather = tracker.getLastWeather();
   }
 
   const remainingMs = targetSimTs - current.lastUpdatedAt;
   if (remainingMs >= 60_000 && current.healthStatus !== 'dead') {
     const dtMinutes = remainingMs / 60_000;
-    nextMoisture = evaporateSoilMoisture(nextMoisture, currentEnv, dtMinutes / 60);
-    const effectiveEnv = applySoilMoistureToEnv(
+    nextWeather =
+      weatherOverride ?? getAutoWeatherForTimestamp(targetSimTs, plant.personality.seed);
+    const weatherEnv = applyWeatherToEnvironment(
       { ...currentEnv, timestamp: targetSimTs, source: 'observed' },
-      nextMoisture
+      nextWeather
     );
+    nextMoisture = evaporateSoilMoisture(
+      nextMoisture,
+      weatherEnv,
+      dtMinutes / 60,
+      nextWeather
+    );
+    const effectiveEnv = applySoilMoistureToEnv(weatherEnv, nextMoisture);
     const liveResult = stepSimulation(current, species, effectiveEnv, dtMinutes);
     current = liveResult.state;
     allEvents.push(...liveResult.events);
   }
 
-  return { state: current, events: allEvents, soilMoisture: nextMoisture };
+  return {
+    state: current,
+    events: allEvents,
+    soilMoisture: nextMoisture,
+    weather: nextWeather,
+  };
 }
 
 export function stepPlantOnce(

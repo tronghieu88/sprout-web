@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { CareAction, PlantState } from 'floragen';
 import type { AtmosphereState, TimeOfDay } from '@/services/browserEnv';
+import { WEATHER_PROFILES, type WeatherType } from '@/services/weather';
 import type { PotStyle } from '@/store/settingsStore';
 import { PlantSvg } from './PlantSvg';
 import { CeramicPot, TerrariumDefs } from './TerrariumPot';
@@ -17,6 +18,7 @@ interface PlantViewportProps {
   plant: PlantState;
   soilMoisture: number;
   atmosphere: AtmosphereState;
+  weather: WeatherType;
   potStyle: PotStyle;
   lightLevel: number;
   isRestingCycle: boolean;
@@ -40,11 +42,55 @@ const WATER_DROPS = [
   { left: '44%', delay: '230ms' },
 ];
 
+const RAIN_STREAKS = [
+  { left: '14%', top: '8%', delay: '0ms', height: 22 },
+  { left: '26%', top: '18%', delay: '220ms', height: 26 },
+  { left: '38%', top: '4%', delay: '410ms', height: 20 },
+  { left: '48%', top: '14%', delay: '110ms', height: 24 },
+  { left: '60%', top: '6%', delay: '520ms', height: 22 },
+  { left: '72%', top: '16%', delay: '310ms', height: 25 },
+  { left: '84%', top: '10%', delay: '640ms', height: 20 },
+  { left: '20%', top: '28%', delay: '470ms', height: 18 },
+  { left: '54%', top: '26%', delay: '710ms', height: 22 },
+  { left: '78%', top: '30%', delay: '160ms', height: 20 },
+];
+
+const WIND_STREAKS = [
+  { top: '22%', left: '12%', width: 64, delay: '0s' },
+  { top: '36%', left: '22%', width: 84, delay: '1.1s' },
+  { top: '50%', left: '8%', width: 52, delay: '2.0s' },
+];
+
 const SKY_GRADIENTS: Record<TimeOfDay, string> = {
   dawn: 'linear-gradient(180deg, #fde6c4 0%, #f9dec9 48%, #d7ebd8 100%)',
   day: 'linear-gradient(180deg, #fff8e3 0%, #eaf6e0 56%, #d2edd9 100%)',
   dusk: 'linear-gradient(180deg, #f8cda8 0%, #e9b8a6 52%, #b9c9be 100%)',
   night: 'linear-gradient(180deg, #132238 0%, #1c3547 55%, #1d3d36 100%)',
+};
+
+const WEATHER_SKY_OVERRIDES: Partial<Record<WeatherType, { day: string; night: string }>> = {
+  cloudy: {
+    day: 'linear-gradient(180deg, #dce5e8 0%, #d9e7e0 54%, #c5dcd2 100%)',
+    night: 'linear-gradient(180deg, #121e2e 0%, #1a2c3b 55%, #1a312d 100%)',
+  },
+  rainy: {
+    day: 'linear-gradient(180deg, #9db1bf 0%, #b3c6cc 54%, #bdd2ca 100%)',
+    night: 'linear-gradient(180deg, #0d1826 0%, #162635 55%, #172e2c 100%)',
+  },
+};
+
+const WEATHER_ICON: Record<WeatherType, string> = {
+  sunny: '☀️',
+  cloudy: '☁️',
+  rainy: '🌧️',
+  breezy: '🍃',
+};
+
+const TIME_LABELS: Record<TimeOfDay, string> = {
+  dawn: 'Bình minh',
+  day: 'Ban ngày',
+  dusk: 'Hoàng hôn',
+  night: 'Ban đêm',
 };
 
 const shift = (px: number, py: number): CSSProperties => ({
@@ -55,24 +101,22 @@ const shift = (px: number, py: number): CSSProperties => ({
 function getPlantMotionClass(
   shaking: boolean,
   healthStatus: PlantState['healthStatus'],
-  isRestingCycle: boolean
+  isRestingCycle: boolean,
+  weather: WeatherType
 ): string {
   if (shaking) return 'plant-shake';
   if (healthStatus === 'wilting' || healthStatus === 'dead') return 'plant-still';
   if (healthStatus === 'stressed') return 'plant-stressed';
+  if (weather === 'breezy') return 'plant-breezy';
   if (isRestingCycle) return 'plant-rest';
   return 'plant-sway';
 }
 
-/**
- * Pure presentation: renders a PlantState inside a 2.5D tapered ceramic pot
- * with dynamic browser-driven atmosphere (time of day, solar angle, shadows),
- * biological plant motion rules, care feedback effects, and drag-to-tilt.
- */
 export function PlantViewport({
   plant,
   soilMoisture,
   atmosphere,
+  weather,
   potStyle,
   lightLevel,
   isRestingCycle,
@@ -84,7 +128,6 @@ export function PlantViewport({
   const [shaking, setShaking] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
 
-  // Drag-to-tilt with spring-back smoothing written directly to CSS variables.
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -197,17 +240,38 @@ export function PlantViewport({
   };
 
   const [bx, by] = P(0, 0, Z_SOIL_TOP);
-  const effectiveTimeOfDay: TimeOfDay =
-    lightLevel <= 18 ? 'night' : atmosphere.timeOfDay;
+  const effectiveTimeOfDay: TimeOfDay = atmosphere.timeOfDay;
   const isNightScene = effectiveTimeOfDay === 'night';
+  const weatherBadgeIcon =
+    isNightScene && weather === 'sunny' ? '🌙' : WEATHER_ICON[weather];
+  const weatherBadgeLabel =
+    isNightScene && weather === 'sunny'
+      ? 'Quang mây'
+      : WEATHER_PROFILES[weather].label;
+  const weatherSky = WEATHER_SKY_OVERRIDES[weather];
+  const skyBg = weatherSky
+    ? isNightScene
+      ? weatherSky.night
+      : weatherSky.day
+    : SKY_GRADIENTS[effectiveTimeOfDay];
+
+  const weatherRayFactor =
+    weather === 'rainy' ? 0 : weather === 'cloudy' ? 0.35 : weather === 'breezy' ? 0.8 : 1;
   const rayOpacity = isNightScene
     ? 0
-    : Math.max(0.1, Math.min(1, lightLevel / 90));
+    : Math.max(0.05, Math.min(1, lightLevel / 90)) * weatherRayFactor;
+
   const motionClass = getPlantMotionClass(
     shaking,
     plant.healthStatus,
-    isRestingCycle
+    isRestingCycle,
+    weather
   );
+
+  const shadowOffsetX =
+    weather === 'rainy' || weather === 'cloudy'
+      ? atmosphere.shadowOffsetX * 0.4
+      : atmosphere.shadowOffsetX;
 
   return (
     <div
@@ -221,7 +285,7 @@ export function PlantViewport({
           '--ty': 0,
           aspectRatio: `${VIEW_W} / ${VIEW_H}`,
           perspective: '1100px',
-          background: SKY_GRADIENTS[effectiveTimeOfDay],
+          background: skyBg,
         } as CSSProperties
       }
     >
@@ -236,32 +300,51 @@ export function PlantViewport({
         />
       </div>
 
-      {/* Subtle moon crescent at night */}
-      {isNightScene && (
+      {/* Soft clouds for cloudy/rainy weather */}
+      {(weather === 'cloudy' || weather === 'rainy') && (
+        <div className="pointer-events-none absolute inset-0" style={shift(-8, -4)}>
+          <div
+            className={`cloud-puff absolute -top-4 left-6 h-16 w-40 rounded-full blur-xl ${
+              weather === 'rainy' ? 'bg-slate-600/35' : 'bg-white/60'
+            }`}
+          />
+          <div
+            className={`cloud-puff absolute top-3 right-8 h-14 w-36 rounded-full blur-xl ${
+              weather === 'rainy' ? 'bg-slate-600/30' : 'bg-white/55'
+            }`}
+            style={{ animationDelay: '-6s' }}
+          />
+        </div>
+      )}
+
+      {/* Subtle moon crescent at clear night */}
+      {isNightScene && weather !== 'rainy' && weather !== 'cloudy' && (
         <div
           className="pointer-events-none absolute right-8 top-7 h-9 w-9 rounded-full bg-amber-100/80 shadow-[0_0_24px_4px_rgba(254,243,199,0.35)]"
           style={shift(-8, -4)}
         />
       )}
 
-      {/* Far particles (brighter fireflies at night) */}
-      <div className="pointer-events-none absolute inset-0" style={shift(-18, -10)}>
-        {FIREFLIES.filter((f) => f.depth === 'far').map((f, i) => (
-          <span
-            key={i}
-            className={`firefly absolute rounded-full ${
-              isNightScene ? 'bg-lime-200' : 'bg-amber-200'
-            }`}
-            style={{
-              left: f.left,
-              top: f.top,
-              width: isNightScene ? f.size + 1 : f.size,
-              height: isNightScene ? f.size + 1 : f.size,
-              animationDelay: f.delay,
-            }}
-          />
-        ))}
-      </div>
+      {/* Far particles (fireflies hidden during heavy rain) */}
+      {weather !== 'rainy' && (
+        <div className="pointer-events-none absolute inset-0" style={shift(-18, -10)}>
+          {FIREFLIES.filter((f) => f.depth === 'far').map((f, i) => (
+            <span
+              key={i}
+              className={`firefly absolute rounded-full ${
+                isNightScene ? 'bg-lime-200' : 'bg-amber-200'
+              }`}
+              style={{
+                left: f.left,
+                top: f.top,
+                width: isNightScene ? f.size + 1 : f.size,
+                height: isNightScene ? f.size + 1 : f.size,
+                animationDelay: f.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Rigid 2.5D ceramic pot + plant */}
       <div
@@ -281,8 +364,12 @@ export function PlantViewport({
           <TerrariumDefs potStyle={potStyle} />
           <CeramicPot
             potStyle={potStyle}
-            shadowOffsetX={atmosphere.shadowOffsetX}
-            soilMoisture={careEffect === 'water' ? Math.max(soilMoisture, 85) : soilMoisture}
+            shadowOffsetX={shadowOffsetX}
+            soilMoisture={
+              careEffect === 'water' || weather === 'rainy'
+                ? Math.max(soilMoisture, 80)
+                : soilMoisture
+            }
           />
 
           <g transform={`translate(${bx} ${by})`}>
@@ -306,7 +393,43 @@ export function PlantViewport({
         </svg>
       </div>
 
-      {/* Care feedback particles (water droplets / fertilizer sparkles) */}
+      {/* Weather Overlay: Rain streaks */}
+      {weather === 'rainy' && (
+        <div className="pointer-events-none absolute inset-0" style={shift(12, 8)}>
+          {RAIN_STREAKS.map((r, i) => (
+            <span
+              key={i}
+              className="rain-streak absolute w-[1.5px] rounded-full bg-sky-200/75"
+              style={{
+                left: r.left,
+                top: r.top,
+                height: r.height,
+                animationDelay: r.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Weather Overlay: Gentle wind streaks */}
+      {weather === 'breezy' && (
+        <div className="pointer-events-none absolute inset-0" style={shift(16, 8)}>
+          {WIND_STREAKS.map((w, i) => (
+            <span
+              key={i}
+              className="wind-streak absolute h-[2px] rounded-full bg-white/60"
+              style={{
+                top: w.top,
+                left: w.left,
+                width: w.width,
+                animationDelay: w.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Care feedback particles */}
       {careEffect === 'water' && (
         <div className="pointer-events-none absolute inset-0">
           {WATER_DROPS.map((drop, i) => (
@@ -331,37 +454,36 @@ export function PlantViewport({
       )}
 
       {/* Near particles */}
-      <div className="pointer-events-none absolute inset-0" style={shift(24, 14)}>
-        {FIREFLIES.filter((f) => f.depth === 'near').map((f, i) => (
-          <span
-            key={i}
-            className={`firefly absolute rounded-full ${
-              isNightScene ? 'bg-emerald-200' : 'bg-amber-100'
-            }`}
-            style={{
-              left: f.left,
-              top: f.top,
-              width: isNightScene ? f.size + 1 : f.size,
-              height: isNightScene ? f.size + 1 : f.size,
-              animationDelay: f.delay,
-            }}
-          />
-        ))}
-      </div>
+      {weather !== 'rainy' && (
+        <div className="pointer-events-none absolute inset-0" style={shift(24, 14)}>
+          {FIREFLIES.filter((f) => f.depth === 'near').map((f, i) => (
+            <span
+              key={i}
+              className={`firefly absolute rounded-full ${
+                isNightScene ? 'bg-emerald-200' : 'bg-amber-100'
+              }`}
+              style={{
+                left: f.left,
+                top: f.top,
+                width: isNightScene ? f.size + 1 : f.size,
+                height: isNightScene ? f.size + 1 : f.size,
+                animationDelay: f.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* Top-left subtle time-of-day badge */}
+      {/* Top-left time-of-day + weather badge */}
       <div
         className={`pointer-events-none absolute left-3.5 top-3.5 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur ${
           isNightScene
             ? 'bg-slate-900/55 text-sky-100'
-            : 'bg-white/65 text-stone-700'
+            : 'bg-white/70 text-stone-700'
         }`}
       >
-        {effectiveTimeOfDay === 'dawn' && '🌅 Dawn'}
-        {effectiveTimeOfDay === 'day' && '☀️ Day'}
-        {effectiveTimeOfDay === 'dusk' && '🌇 Dusk'}
-        {effectiveTimeOfDay === 'night' && '🌙 Night'}
-        {isRestingCycle ? ' · Resting' : ''}
+        {weatherBadgeIcon} {TIME_LABELS[effectiveTimeOfDay]} · {weatherBadgeLabel}
+        {isRestingCycle ? ' · Đang nghỉ' : ''}
       </div>
 
       {/* Subtle vignette */}

@@ -29,6 +29,11 @@
   animation: sway 4.5s ease-in-out infinite;
 }
 
+.plant-breezy {
+  transform-origin: 0px 0px;
+  animation: breezy-sway 2.6s ease-in-out infinite;
+}
+
 .plant-rest {
   transform-origin: 0px 0px;
   animation: rest-sway 8.5s ease-in-out infinite;
@@ -67,6 +72,18 @@
   animation: sparkle-up 850ms ease-out forwards;
 }
 
+.rain-streak {
+  animation: rain-fall 850ms linear infinite;
+}
+
+.cloud-puff {
+  animation: cloud-drift 18s ease-in-out infinite;
+}
+
+.wind-streak {
+  animation: wind-sweep 3.2s ease-in-out infinite;
+}
+
 @keyframes float-glow {
   0%, 100% { opacity: 0; transform: translateY(10px); }
   50% { opacity: 1; transform: translateY(-14px); }
@@ -75,6 +92,12 @@
 @keyframes sway {
   0%, 100% { transform: rotate(-1.8deg); }
   50% { transform: rotate(1.8deg); }
+}
+
+@keyframes breezy-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  45% { transform: rotate(4.2deg); }
+  75% { transform: rotate(1.2deg); }
 }
 
 @keyframes rest-sway {
@@ -109,14 +132,37 @@
   100% { opacity: 0; transform: translateY(-95px) scale(1.1); }
 }
 
+@keyframes rain-fall {
+  0% { opacity: 0; transform: translate3d(18px, -24px, 0) rotate(12deg); }
+  15% { opacity: 0.65; }
+  85% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(-44px, 260px, 0) rotate(12deg); }
+}
+
+@keyframes cloud-drift {
+  0%, 100% { transform: translateX(-10px); }
+  50% { transform: translateX(14px); }
+}
+
+@keyframes wind-sweep {
+  0% { opacity: 0; transform: translateX(-60px) scaleX(0.7); }
+  30% { opacity: 0.55; }
+  70% { opacity: 0.45; }
+  100% { opacity: 0; transform: translateX(180px) scaleX(1.1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .firefly,
   .plant-sway,
+  .plant-breezy,
   .plant-rest,
   .plant-stressed,
   .plant-shake,
   .water-drop,
-  .sparkle-rise {
+  .sparkle-rise,
+  .rain-streak,
+  .cloud-puff,
+  .wind-streak {
     animation: none;
   }
 }

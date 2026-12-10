@@ -9,6 +9,10 @@ import {
   syncPlantLive,
   syncPlantOffline,
 } from '@/services/simulation';
+import {
+  applyWeatherToEnvironment,
+  getAutoWeatherForTimestamp,
+} from '@/services/weather';
 
 describe('Floragen simulation integration', () => {
   it('creates an initial plant deterministically', () => {
@@ -95,5 +99,23 @@ describe('Floragen simulation integration', () => {
 
     const dryEnv = applySoilMoistureToEnv(DEFAULT_ENVIRONMENT, 10);
     expect(dryEnv.nutrients).toBeLessThan(DEFAULT_ENVIRONMENT.nutrients);
+  });
+
+  it('hydrates soil during rain and adjusts light/temp per weather profile', () => {
+    const rainyMoisture = evaporateSoilMoisture(
+      40,
+      { lightLevel: 50, tempLevel: 50, isRestingCycle: false },
+      2,
+      'rainy'
+    );
+    expect(rainyMoisture).toBeGreaterThan(40);
+
+    const rainyEnv = applyWeatherToEnvironment(DEFAULT_ENVIRONMENT, 'rainy');
+    expect(rainyEnv.lightLevel).toBeLessThan(DEFAULT_ENVIRONMENT.lightLevel);
+    expect(rainyEnv.tempLevel).toBeLessThan(DEFAULT_ENVIRONMENT.tempLevel);
+
+    const w1 = getAutoWeatherForTimestamp(1_700_000_000_000, 42);
+    const w2 = getAutoWeatherForTimestamp(1_700_000_000_000, 42);
+    expect(w1).toBe(w2);
   });
 });
