@@ -10,7 +10,7 @@ import type { CareAction, PlantState } from 'floragen';
 import type { AtmosphereState, TimeOfDay } from '@/services/browserEnv';
 import { WEATHER_PROFILES, type WeatherType } from '@/services/weather';
 import type { PotStyle } from '@/store/settingsStore';
-import { PlantSvg } from './PlantSvg';
+import { PlantRenderer } from './plants/PlantRenderer';
 import { CeramicPot, TerrariumDefs } from './TerrariumPot';
 import { P, VIEW_H, VIEW_W, Z_SOIL_TOP } from './iso';
 
@@ -382,11 +382,14 @@ export function PlantViewport({
               onKeyDown={onPlantKey}
             >
               <rect x={-70} y={-180} width={140} height={200} fill="transparent" />
-              <PlantSvg
+              <PlantRenderer
                 speciesId={plant.speciesId}
                 growthStage={plant.growthStage}
                 healthStatus={plant.healthStatus}
                 growthProgress={plant.growthProgress}
+                seed={plant.personality.seed}
+                isNight={isNightScene}
+                isWet={weather === 'rainy' || careEffect === 'water'}
               />
             </g>
           </g>
