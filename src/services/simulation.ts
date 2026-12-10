@@ -102,7 +102,8 @@ export function createOfflineEnvEstimator(
   startMoisture = INITIAL_SOIL_MOISTURE,
   seed = 42,
   weatherOverride: WeatherType | null = null,
-  dayMode: 'auto' | 'day' | 'night' = 'auto'
+  dayMode: 'auto' | 'day' | 'night' = 'auto',
+  skipTempOffset = false
 ): {
   estimator: (timestamp: number) => EnvironmentSnapshot;
   getLastMoisture: () => number;
@@ -129,7 +130,7 @@ export function createOfflineEnvEstimator(
       lightLevel: isNight ? 10 : dayMode === 'day' ? 88 : baseEnv.lightLevel,
       isRestingCycle: isNight,
     };
-    const weatherEnv = applyWeatherToEnvironment(baseStepEnv, weather);
+    const weatherEnv = applyWeatherToEnvironment(baseStepEnv, weather, skipTempOffset);
     moisture = evaporateSoilMoisture(moisture, weatherEnv, dtHours, weather);
     return applySoilMoistureToEnv(weatherEnv, moisture);
   };
@@ -146,7 +147,9 @@ export function syncPlantOffline(
   baseEnv: EnvironmentSnapshot,
   now = Date.now(),
   soilMoisture = INITIAL_SOIL_MOISTURE,
-  weatherOverride: WeatherType | null = null
+  weatherOverride: WeatherType | null = null,
+  dayMode: 'auto' | 'day' | 'night' = 'auto',
+  skipTempOffset = false
 ): StepResult & { soilMoisture: number; weather: WeatherType } {
   const currentWeather =
     weatherOverride ?? getAutoWeatherForTimestamp(now, plant.personality.seed);
@@ -159,7 +162,9 @@ export function syncPlantOffline(
     { ...baseEnv, timestamp: plant.lastUpdatedAt },
     soilMoisture,
     plant.personality.seed,
-    weatherOverride
+    weatherOverride,
+    dayMode,
+    skipTempOffset
   );
   const res = simulateOffline(
     plant,
@@ -190,7 +195,8 @@ export function syncPlantLive(
   lastRealSyncAt = plant.lastUpdatedAt,
   soilMoisture = INITIAL_SOIL_MOISTURE,
   weatherOverride: WeatherType | null = null,
-  dayMode: 'auto' | 'day' | 'night' = 'auto'
+  dayMode: 'auto' | 'day' | 'night' = 'auto',
+  skipTempOffset = false
 ): StepResult & { soilMoisture: number; weather: WeatherType } {
   const activeWeather =
     weatherOverride ??
@@ -220,7 +226,8 @@ export function syncPlantLive(
       nextMoisture,
       plant.personality.seed,
       weatherOverride,
-      dayMode
+      dayMode,
+      skipTempOffset
     );
     const offlineResult = simulateOffline(
       current,
@@ -242,7 +249,8 @@ export function syncPlantLive(
       weatherOverride ?? getAutoWeatherForTimestamp(targetSimTs, plant.personality.seed);
     const weatherEnv = applyWeatherToEnvironment(
       { ...currentEnv, timestamp: targetSimTs, source: 'observed' },
-      nextWeather
+      nextWeather,
+      skipTempOffset
     );
     nextMoisture = evaporateSoilMoisture(
       nextMoisture,

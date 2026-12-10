@@ -96,7 +96,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       }
 
       const now = Date.now();
-      const { timeScale, dayMode } = useSettingsStore.getState();
+      const { timeScale, dayMode, weatherMode } = useSettingsStore.getState();
       const lastReal = record.lastRealSyncAt ?? record.state.lastUpdatedAt;
       const savedMoisture = record.soilMoisture ?? INITIAL_SOIL_MOISTURE;
       const weatherOverride = getActiveWeatherOverride(get().weather);
@@ -114,7 +114,8 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
         lastReal,
         savedMoisture,
         weatherOverride,
-        dayMode
+        dayMode,
+        weatherMode === 'live'
       );
 
       if (
@@ -156,7 +157,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
     if (!plant) return;
 
     const now = Date.now();
-    const { timeScale, dayMode } = useSettingsStore.getState();
+    const { timeScale, dayMode, weatherMode } = useSettingsStore.getState();
     const weatherOverride = getActiveWeatherOverride(weather);
     const {
       state: synced,
@@ -171,7 +172,8 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       lastRealSyncAt,
       soilMoisture,
       weatherOverride,
-      dayMode
+      dayMode,
+      weatherMode === 'live'
     );
 
     if (
@@ -285,6 +287,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
 
     const now = Date.now();
     const targetTimestamp = plant.lastUpdatedAt + hours * 60 * 60 * 1000;
+    const { dayMode, weatherMode } = useSettingsStore.getState();
     const weatherOverride = getActiveWeatherOverride(weather);
     const {
       state: nextPlant,
@@ -296,7 +299,9 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       environment,
       targetTimestamp,
       soilMoisture,
-      weatherOverride
+      weatherOverride,
+      dayMode,
+      weatherMode === 'live'
     );
 
     await savePlantState(nextPlant, now, nextMoisture);

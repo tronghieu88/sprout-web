@@ -83,19 +83,21 @@ export function App() {
       }
     };
 
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [initOrRestore, syncOffline, refreshWeather]);
+
+  useEffect(() => {
     const tickIntervalMs = timeScale > 1 ? 5_000 : 60_000;
     const liveTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void syncLive();
       }
     }, tickIntervalMs);
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      window.clearInterval(liveTimer);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [initOrRestore, syncOffline, syncLive, refreshWeather, timeScale]);
+    return () => window.clearInterval(liveTimer);
+  }, [syncLive, timeScale]);
 
   // Periodically refresh real-world weather if user opted into 'live' mode
   useEffect(() => {
@@ -227,8 +229,7 @@ export function App() {
 
   const baseEnvForDisplay =
     (import.meta.env.DEV && devOverride?.hourOverride != null) ||
-    dayMode !== 'auto' ||
-    (timeScale > 1 && envMode === 'auto')
+    envMode === 'auto'
       ? {
           ...environment,
           lightLevel: activeAtmosphere.naturalLightLevel,
