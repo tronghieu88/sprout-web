@@ -1,5 +1,5 @@
 import type { SimulationEvent } from 'floragen';
-import { ScrollText } from 'lucide-react';
+import { ScrollText, Sprout } from 'lucide-react';
 
 interface EventLogProps {
   events: SimulationEvent[];
@@ -19,6 +19,20 @@ const EVENT_LABELS: Record<SimulationEvent['type'], string> = {
   died: 'Cây đã héo chết',
 };
 
+const EVENT_DOT: Record<SimulationEvent['type'], string> = {
+  germinated: 'bg-lime-500',
+  flowered: 'bg-pink-400',
+  growth_stage_changed: 'bg-emerald-500',
+  health_changed: 'bg-sky-400',
+  stress_started: 'bg-amber-400',
+  stress_ended: 'bg-emerald-400',
+  wilting_started: 'bg-orange-500',
+  recovered: 'bg-emerald-500',
+  seed_produced: 'bg-amber-500',
+  emergency_seed_produced: 'bg-rose-400',
+  died: 'bg-stone-500',
+};
+
 export function EventLog({ events }: EventLogProps) {
   return (
     <section className="flex flex-col rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm text-left">
@@ -33,8 +47,14 @@ export function EventLog({ events }: EventLogProps) {
       </div>
 
       {events.length === 0 ? (
-        <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/50 text-xs text-stone-400">
-          Chưa có sự kiện nào được ghi nhận.
+        <div className="flex h-36 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-4 text-center">
+          <Sprout className="h-5 w-5 text-stone-300" />
+          <p className="text-xs font-medium text-stone-500">
+            Chưa có sự kiện nào
+          </p>
+          <p className="text-[11px] text-stone-400">
+            Các cột mốc nảy mầm, ra hoa hoặc thay đổi sức khỏe sẽ hiện tại đây.
+          </p>
         </div>
       ) : (
         <ul className="h-44 space-y-1.5 overflow-y-auto pr-1 text-xs">
@@ -43,7 +63,14 @@ export function EventLog({ events }: EventLogProps) {
               key={`${ev.timestamp}-${idx}`}
               className="flex items-center justify-between gap-2 rounded-lg bg-stone-50 px-2.5 py-1.5 text-stone-700"
             >
-              <span className="truncate">{EVENT_LABELS[ev.type] ?? ev.type}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    EVENT_DOT[ev.type] ?? 'bg-stone-400'
+                  }`}
+                />
+                <span className="truncate">{EVENT_LABELS[ev.type] ?? ev.type}</span>
+              </span>
               <span className="shrink-0 text-[10px] tabular-nums text-stone-400">
                 {new Date(ev.timestamp).toLocaleTimeString([], {
                   hour: '2-digit',

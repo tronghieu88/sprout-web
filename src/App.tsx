@@ -136,7 +136,7 @@ export function App() {
             Đang tải terrarium...
           </div>
         ) : (
-          <div className="grid items-center gap-5 lg:grid-cols-[310px_minmax(0,1fr)_310px]">
+          <div className="grid items-center gap-5 lg:grid-cols-[330px_minmax(0,1fr)_330px]">
             {/* Left Column: Care & Environment + Customization */}
             <div className="space-y-4 order-2 lg:order-1">
               <CareToolbar

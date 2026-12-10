@@ -34,7 +34,7 @@ export function CareToolbar({
             type="button"
             disabled={disabled}
             onClick={() => onCare('water')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-xs font-medium text-sky-800 transition hover:bg-sky-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-sky-800 transition hover:bg-sky-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Droplets className="h-4 w-4 text-sky-600" />
             <span>Tưới nước</span>
@@ -44,7 +44,7 @@ export function CareToolbar({
             type="button"
             disabled={disabled}
             onClick={() => onCare('fertilize')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Sprout className="h-4 w-4 text-emerald-600" />
             <span>Bón phân</span>
@@ -54,7 +54,7 @@ export function CareToolbar({
             type="button"
             disabled={disabled}
             onClick={() => onCare('super_fertilize')}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs font-medium text-amber-800 transition hover:bg-amber-100 active:scale-[0.98] disabled:opacity-50"
+            className="flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2.5 text-[11px] font-medium whitespace-nowrap text-amber-800 transition hover:bg-amber-100 active:scale-[0.98] disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4 text-amber-600" />
             <span>Dinh dưỡng+</span>
@@ -64,26 +64,27 @@ export function CareToolbar({
 
       {/* Environment Mode: Auto (Browser) vs Manual */}
       <div className="border-t border-stone-100 pt-3 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide whitespace-nowrap text-stone-500">
             Môi trường
           </span>
-          <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-[11px]">
+          <div className="inline-flex shrink-0 rounded-lg bg-stone-100 p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => onEnvModeChange('auto')}
-              className={`rounded-md px-2.5 py-1 font-medium transition ${
+              title="Tự động cập nhật theo giờ & hoạt động trình duyệt"
+              className={`rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition ${
                 envMode === 'auto'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
-              Tự động (Trình duyệt)
+              Tự động
             </button>
             <button
               type="button"
               onClick={() => onEnvModeChange('manual')}
-              className={`rounded-md px-2.5 py-1 font-medium transition ${
+              className={`rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition ${
                 envMode === 'manual'
                   ? 'bg-white text-emerald-800 shadow-xs'
                   : 'text-stone-500 hover:text-stone-700'

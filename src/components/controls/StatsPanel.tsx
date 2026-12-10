@@ -1,37 +1,112 @@
 import { BUILTIN_SPECIES, type PlantState } from 'floragen';
-import { RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  BatteryCharging,
+  Clock,
+  Droplets,
+  Heart,
+  RefreshCw,
+  Sparkles,
+  Sprout,
+  Zap,
+} from 'lucide-react';
 import type { PotStyle } from '@/store/settingsStore';
 
 interface StatsPanelProps {
   plant: PlantState;
 }
 
+const STAGE_LABELS: Record<PlantState['growthStage'], string> = {
+  seed: 'Hạt giống',
+  sprout: 'Nảy mầm',
+  growing: 'Đang lớn',
+  flowering: 'Ra hoa',
+  mature: 'Trưởng thành',
+};
+
+const HEALTH_BADGE: Record<
+  PlantState['healthStatus'],
+  { label: string; cls: string }
+> = {
+  healthy: { label: 'Khỏe mạnh', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  normal: { label: 'Bình thường', cls: 'bg-lime-50 text-lime-800 border-lime-200' },
+  stressed: { label: 'Căng thẳng', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  wilting: { label: 'Đang héo', cls: 'bg-orange-50 text-orange-800 border-orange-200' },
+  dead: { label: 'Đã chết', cls: 'bg-stone-100 text-stone-600 border-stone-200' },
+};
+
+const ACTION_LABELS: Record<PlantState['lastAction'], string> = {
+  grow: 'Phát triển',
+  rest: 'Nghỉ ngơi',
+  conserve: 'Tiết kiệm',
+  survival: 'Sinh tồn',
+  reproduce: 'Sinh sản',
+};
+
 export function StatsPanel({ plant }: StatsPanelProps) {
+  const healthBadge = HEALTH_BADGE[plant.healthStatus] ?? HEALTH_BADGE.healthy;
+
   return (
-    <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-2.5 text-left">
-      <div className="flex items-center justify-between">
+    <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-3 text-left">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
           Chỉ số sinh học
         </h2>
-        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium capitalize text-emerald-800">
-          {plant.growthStage} · {plant.healthStatus}
+        <span
+          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${healthBadge.cls}`}
+        >
+          {STAGE_LABELS[plant.growthStage] ?? plant.growthStage} · {healthBadge.label}
         </span>
       </div>
 
       <div className="space-y-2">
-        <MetricBar label="Phát triển" value={plant.growthProgress} color="bg-lime-500" />
-        <MetricBar label="Sức khỏe" value={plant.health} color="bg-emerald-500" />
-        <MetricBar label="Năng lượng" value={plant.internalEnergy} color="bg-amber-400" />
-        <MetricBar label="Độ ẩm" value={plant.turgor} color="bg-sky-400" />
-        <MetricBar label="Mệt mỏi" value={plant.fatigue} color="bg-rose-400" />
+        <MetricBar
+          icon={<Sprout className="h-3.5 w-3.5 text-lime-600" />}
+          label="Phát triển"
+          value={plant.growthProgress}
+          color="bg-lime-500"
+        />
+        <MetricBar
+          icon={<Heart className="h-3.5 w-3.5 text-emerald-600" />}
+          label="Sức khỏe"
+          value={plant.health}
+          color="bg-emerald-500"
+        />
+        <MetricBar
+          icon={<Zap className="h-3.5 w-3.5 text-amber-500" />}
+          label="Năng lượng"
+          value={plant.internalEnergy}
+          color="bg-amber-400"
+        />
+        <MetricBar
+          icon={<Droplets className="h-3.5 w-3.5 text-sky-500" />}
+          label="Độ ẩm"
+          value={plant.turgor}
+          color="bg-sky-400"
+        />
+        <MetricBar
+          icon={<BatteryCharging className="h-3.5 w-3.5 text-rose-500" />}
+          label="Mệt mỏi"
+          value={plant.fatigue}
+          color="bg-rose-400"
+        />
       </div>
 
-      <div className="flex justify-between border-t border-stone-100 pt-2 text-[11px] text-stone-500">
-        <span>Tuổi: {plant.ageHours.toFixed(1)}h</span>
-        <span>
-          Hành vi: <strong className="capitalize text-stone-700">{plant.lastAction}</strong>
-        </span>
-        <span>Hạt: {plant.seedsProduced}</span>
+      <div className="grid grid-cols-3 gap-1.5 border-t border-stone-100 pt-2.5 text-[11px]">
+        <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">
+          <Clock className="h-3 w-3 shrink-0 text-stone-400" />
+          <span className="truncate tabular-nums">{plant.ageHours.toFixed(1)}h</span>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">
+          <Activity className="h-3 w-3 shrink-0 text-emerald-600" />
+          <span className="truncate font-medium text-stone-700">
+            {ACTION_LABELS[plant.lastAction] ?? plant.lastAction}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">
+          <Sparkles className="h-3 w-3 shrink-0 text-amber-500" />
+          <span className="truncate tabular-nums">{plant.seedsProduced} hạt</span>
+        </div>
       </div>
     </section>
   );
@@ -70,7 +145,7 @@ export function TerrariumCustomization({
               key={opt.id}
               type="button"
               onClick={() => onPotStyleChange(opt.id)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium whitespace-nowrap transition ${
                 potStyle === opt.id
                   ? 'border-emerald-600 bg-emerald-50/70 text-emerald-900'
                   : 'border-stone-200 text-stone-600 hover:bg-stone-50'
@@ -118,10 +193,12 @@ export function TerrariumCustomization({
 }
 
 function MetricBar({
+  icon,
   label,
   value,
   color,
 }: {
+  icon: React.ReactNode;
   label: string;
   value: number;
   color: string;
@@ -129,7 +206,10 @@ function MetricBar({
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-20 text-stone-600">{label}</span>
+      <span className="flex w-24 shrink-0 items-center gap-1.5 text-stone-600">
+        {icon}
+        <span>{label}</span>
+      </span>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
         <div
           className={`h-full rounded-full transition-all duration-300 ${color}`}
