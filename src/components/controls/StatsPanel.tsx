@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BUILTIN_SPECIES, type PlantState } from 'floragen';
+import { getSpeciesById } from '@/services/simulation';
 import {
   Activity,
   BatteryCharging,
@@ -46,6 +47,10 @@ const ACTION_LABELS: Record<PlantState['lastAction'], string> = {
 };
 
 export function StatsPanel({ plant, soilMoisture }: StatsPanelProps) {
+  const species = getSpeciesById(plant.speciesId);
+  const maxLifespanHours = species.maxLifespanHours;
+  const ageDays = (plant.ageHours / 24).toFixed(1);
+  const maxDays = (maxLifespanHours / 24).toFixed(0);
   const healthBadge = HEALTH_BADGE[plant.healthStatus] ?? HEALTH_BADGE.healthy;
   const isDrySoil = soilMoisture < 25;
 
@@ -108,9 +113,14 @@ export function StatsPanel({ plant, soilMoisture }: StatsPanelProps) {
       )}
 
       <div className="grid grid-cols-3 gap-1.5 border-t border-stone-100 pt-2.5 text-[11px]">
-        <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">
+        <div
+          className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600"
+          title={`Tuổi: ${ageDays} / ${maxDays} ngày (${plant.ageHours.toFixed(1)} / ${maxLifespanHours} giờ)`}
+        >
           <Clock className="h-3 w-3 shrink-0 text-stone-400" />
-          <span className="truncate tabular-nums">{plant.ageHours.toFixed(1)}h</span>
+          <span className="truncate tabular-nums">
+            {plant.ageHours.toFixed(1)}/{maxLifespanHours}h
+          </span>
         </div>
         <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">
           <Activity className="h-3 w-3 shrink-0 text-emerald-600" />

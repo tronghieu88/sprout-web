@@ -126,7 +126,11 @@ export function App() {
                   )
                 : sample.atmosphere;
         updateEnvironment(
-          sampleToEnvironmentSnapshot({ ...sample, atmosphere: nextAtmo }, currentEnv)
+          sampleToEnvironmentSnapshot(
+            { ...sample, atmosphere: nextAtmo },
+            currentEnv,
+            settings.weatherMode !== 'live'
+          )
         );
       }
     });
@@ -183,6 +187,7 @@ export function App() {
                 : atmosphere;
         updateEnvironment({
           lightLevel: targetAtmo.naturalLightLevel,
+          ...(weatherMode !== 'live' ? { tempLevel: targetAtmo.naturalTempLevel } : {}),
           isRestingCycle: targetAtmo.isNight,
         });
       }
@@ -227,6 +232,9 @@ export function App() {
       ? {
           ...environment,
           lightLevel: activeAtmosphere.naturalLightLevel,
+          ...(weatherMode !== 'live'
+            ? { tempLevel: activeAtmosphere.naturalTempLevel }
+            : {}),
           isRestingCycle: activeAtmosphere.isNight,
         }
       : environment;

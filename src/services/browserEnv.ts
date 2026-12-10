@@ -11,6 +11,8 @@ export interface AtmosphereState {
   shadowOffsetX: number;
   /** Derived natural light level (0 - 100). */
   naturalLightLevel: number;
+  /** Derived diurnal ambient temperature level (0 - 100, ~40 at night -> ~64 at afternoon). */
+  naturalTempLevel: number;
   isNight: boolean;
 }
 
@@ -42,12 +44,17 @@ export function computeAtmosphere(hourFloat: number): AtmosphereState {
     naturalLightLevel = Math.round(10 + Math.sin(phase) * 84);
   }
 
+  // Diurnal temperature curve (coolest ~04:30 at 40 = 22°C, warmest ~14:30 at 64 = 29.2°C)
+  const tempPhase = ((h - 4.5) / 24) * 2 * Math.PI;
+  const naturalTempLevel = Math.round(52 - Math.cos(tempPhase) * 12);
+
   return {
     hourFloat: h,
     timeOfDay,
     sunAngleDeg,
     shadowOffsetX,
     naturalLightLevel,
+    naturalTempLevel,
     isNight,
   };
 }
@@ -119,7 +126,8 @@ export function startBrowserEnvObserver(
 
 export function sampleToEnvironmentSnapshot(
   sample: BrowserSensorSample,
-  prev: EnvironmentSnapshot
+  prev: EnvironmentSnapshot,
+  includeDiurnalTemp = true
 ): EnvironmentSnapshot {
   const isRestingCycle = sample.atmosphere.isNight || !sample.isPageVisible;
   return {
@@ -127,6 +135,9 @@ export function sampleToEnvironmentSnapshot(
     timestamp: Date.now(),
     source: 'observed',
     lightLevel: sample.atmosphere.naturalLightLevel,
+    tempLevel: includeDiurnalTemp
+      ? sample.atmosphere.naturalTempLevel
+      : prev.tempLevel,
     activityLevel: sample.activityLevel,
     isRestingCycle,
   };
