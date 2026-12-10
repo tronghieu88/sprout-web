@@ -346,7 +346,7 @@ export function PlantViewport({
         </div>
       )}
 
-      {/* Rigid 2.5D ceramic pot + plant */}
+      {/* Rigid 2.5D ceramic pot + interactive modular SVG plant */}
       <div
         className="absolute inset-0"
         style={{

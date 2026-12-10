@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { motion } from 'motion/react';
 import type { PlantRendererProps } from '../types';
 import { NIGHT_FERN_PALETTES } from '../shared/palettes';
 import {
@@ -83,8 +84,17 @@ function PinnateFrond({
     );
   }
 
+  const [nudge, setNudge] = useState(0);
+
   return (
-    <g>
+    <motion.g
+      style={{ transformOrigin: '0px 0px', cursor: 'pointer' }}
+      whileHover={{ scale: 1.04, rotate: dir * -4 }}
+      whileTap={{ scale: 0.96, rotate: dir * 6 }}
+      animate={{ rotate: nudge % 2 === 1 ? [0, dir * -6, dir * 4, 0] : 0 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 14 }}
+      onPointerEnter={() => setNudge((c) => c + 1)}
+    >
       <path
         d={`M0 0 Q ${ctrlX} ${ctrlY} ${endX} ${endY}`}
         fill="none"
@@ -93,7 +103,7 @@ function PinnateFrond({
         strokeLinecap="round"
       />
       {pinnae}
-    </g>
+    </motion.g>
   );
 }
 
@@ -129,7 +139,12 @@ function FiddleheadSprout({
 
 function NightBloom({ isNight }: { isNight: boolean }) {
   return (
-    <g>
+    <motion.g
+      style={{ transformOrigin: '0px 0px', cursor: 'pointer' }}
+      whileHover={{ scale: 1.15, rotate: 12 }}
+      whileTap={{ scale: 0.9, rotate: -12 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 14 }}
+    >
       <circle
         r={isNight ? 20 : 12}
         fill="#a78bfa"
@@ -155,7 +170,7 @@ function NightBloom({ isNight }: { isNight: boolean }) {
         strokeWidth={1}
       />
       <circle cx={-1.2} cy={-1.2} r={1.4} fill="#fff" opacity={0.9} />
-    </g>
+    </motion.g>
   );
 }
 
