@@ -12,6 +12,7 @@ import { WEATHER_PROFILES, type WeatherType } from '@/services/weather';
 import type { PotStyle } from '@/store/settingsStore';
 import { PlantRenderer } from './plants/PlantRenderer';
 import { CeramicPot, TerrariumDefs } from './TerrariumPot';
+import { WindowBackdrop } from './WindowBackdrop';
 import { P, VIEW_H, VIEW_W, Z_SOIL_TOP } from './iso';
 
 interface PlantViewportProps {
@@ -289,6 +290,11 @@ export function PlantViewport({
         } as CSSProperties
       }
     >
+      {/* Cozy indoor windowsill & outside landscape backdrop */}
+      <div className="pointer-events-none absolute inset-0" style={shift(-5, -3)}>
+        <WindowBackdrop timeOfDay={effectiveTimeOfDay} weather={weather} />
+      </div>
+
       {/* Dynamic sun rays rotated by local solar angle */}
       <div className="pointer-events-none absolute inset-0" style={shift(-12, -6)}>
         <div
@@ -479,10 +485,10 @@ export function PlantViewport({
 
       {/* Top-left time-of-day + weather badge */}
       <div
-        className={`pointer-events-none absolute left-3.5 top-3.5 rounded-full px-2.5 py-1 text-[11px] font-medium backdrop-blur ${
+        className={`pointer-events-none absolute left-3.5 top-3.5 rounded-full px-2.5 py-1 text-[11px] font-medium shadow-xs backdrop-blur ${
           isNightScene
-            ? 'bg-slate-900/55 text-sky-100'
-            : 'bg-white/70 text-stone-700'
+            ? 'bg-slate-900/75 text-sky-100'
+            : 'bg-white/85 text-stone-700'
         }`}
       >
         {weatherBadgeIcon} {TIME_LABELS[effectiveTimeOfDay]} · {weatherBadgeLabel}

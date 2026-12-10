@@ -144,6 +144,9 @@ export function TerrariumDefs({ potStyle }: { potStyle: PotStyle }) {
       <filter id="tg-blur" x="-20%" y="-20%" width="140%" height="140%">
         <feGaussianBlur stdDeviation="10" />
       </filter>
+      <filter id="tg-contact" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="3.2" />
+      </filter>
     </defs>
   );
 }
@@ -198,16 +201,23 @@ export function CeramicPot({
 
   return (
     <g>
-      {/* Dynamic ground shadow following solar angle */}
+      {/* 2-layer ground shadow: soft ambient cast + crisp contact shadow anchoring pot to ledge */}
       <ellipse
         cx={sx + shadowOffsetX}
-        cy={sy + 4}
-        rx={114}
-        ry={40}
+        cy={sy + 2}
+        rx={108}
+        ry={38}
         fill="#152b20"
-        opacity={0.26}
+        opacity={0.22}
         filter="url(#tg-blur)"
         style={{ transition: 'cx 400ms ease-out' }}
+      />
+      <polygon
+        points={faceTop(BODY_BOT_A + 0.04, Z_BOTTOM)}
+        fill="#152019"
+        opacity={0.42}
+        filter="url(#tg-contact)"
+        transform={`translate(${(shadowOffsetX * 0.25).toFixed(1)} 3)`}
       />
 
       {/* Tapered ceramic pot body */}
