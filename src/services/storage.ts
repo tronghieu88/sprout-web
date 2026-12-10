@@ -11,6 +11,7 @@ export interface StoredPlantRecord {
   state: PlantState;
   savedAt: number;
   lastRealSyncAt?: number;
+  soilMoisture?: number;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -34,7 +35,8 @@ function openDatabase(): Promise<IDBDatabase> {
 
 export async function savePlantState(
   state: PlantState,
-  lastRealSyncAt = Date.now()
+  lastRealSyncAt = Date.now(),
+  soilMoisture = 75
 ): Promise<void> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -45,6 +47,7 @@ export async function savePlantState(
       state,
       savedAt: Date.now(),
       lastRealSyncAt,
+      soilMoisture,
     };
     store.put(record);
     tx.oncomplete = () => {

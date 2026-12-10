@@ -15,6 +15,7 @@ import type { PotStyle } from '@/store/settingsStore';
 
 interface StatsPanelProps {
   plant: PlantState;
+  soilMoisture: number;
 }
 
 const STAGE_LABELS: Record<PlantState['growthStage'], string> = {
@@ -44,8 +45,9 @@ const ACTION_LABELS: Record<PlantState['lastAction'], string> = {
   reproduce: 'Sinh sản',
 };
 
-export function StatsPanel({ plant }: StatsPanelProps) {
+export function StatsPanel({ plant, soilMoisture }: StatsPanelProps) {
   const healthBadge = HEALTH_BADGE[plant.healthStatus] ?? HEALTH_BADGE.healthy;
+  const isDrySoil = soilMoisture < 25;
 
   return (
     <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-3 text-left">
@@ -80,10 +82,16 @@ export function StatsPanel({ plant }: StatsPanelProps) {
           color="bg-amber-400"
         />
         <MetricBar
-          icon={<Droplets className="h-3.5 w-3.5 text-sky-500" />}
-          label="Độ ẩm"
+          icon={<Droplets className="h-3.5 w-3.5 text-teal-500" />}
+          label="Độ tươi"
           value={plant.turgor}
-          color="bg-sky-400"
+          color="bg-teal-400"
+        />
+        <MetricBar
+          icon={<Droplets className={`h-3.5 w-3.5 ${isDrySoil ? 'text-orange-500' : 'text-sky-500'}`} />}
+          label="Độ ẩm đất"
+          value={soilMoisture}
+          color={isDrySoil ? 'bg-orange-400' : 'bg-sky-400'}
         />
         <MetricBar
           icon={<BatteryCharging className="h-3.5 w-3.5 text-rose-500" />}
@@ -92,6 +100,12 @@ export function StatsPanel({ plant }: StatsPanelProps) {
           color="bg-rose-400"
         />
       </div>
+
+      {isDrySoil && (
+        <div className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] font-medium text-orange-800">
+          Đất đang khô — hãy tưới nước để cây không bị mất sức!
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-1.5 border-t border-stone-100 pt-2.5 text-[11px]">
         <div className="flex items-center gap-1.5 rounded-lg bg-stone-50 px-2 py-1.5 text-stone-600">

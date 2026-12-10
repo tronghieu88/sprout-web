@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SUN_MOSS } from 'floragen';
 import {
+  applySoilMoistureToEnv,
   createInitialPlant,
   DEFAULT_ENVIRONMENT,
+  evaporateSoilMoisture,
   stepPlantOnce,
   syncPlantLive,
   syncPlantOffline,
@@ -68,5 +70,30 @@ describe('Floragen simulation integration', () => {
 
     expect(scaled.ageHours).toBeCloseTo(1, 3);
     expect(scaled.lastUpdatedAt).toBe(now + 60 * 60_000);
+  });
+
+  it('evaporates soil moisture faster in bright sun than at night and throttles dry soil nutrients', () => {
+    const sunnyMoisture = evaporateSoilMoisture(
+      80,
+      { lightLevel: 95, tempLevel: 80, isRestingCycle: false },
+      4
+    );
+    const nightMoisture = evaporateSoilMoisture(
+      80,
+      { lightLevel: 10, tempLevel: 30, isRestingCycle: true },
+      4
+    );
+
+    expect(sunnyMoisture).toBeLessThan(nightMoisture);
+
+    const overnightSafe = evaporateSoilMoisture(
+      26,
+      { lightLevel: 10, tempLevel: 30, isRestingCycle: true },
+      12
+    );
+    expect(overnightSafe).toBeGreaterThanOrEqual(25);
+
+    const dryEnv = applySoilMoistureToEnv(DEFAULT_ENVIRONMENT, 10);
+    expect(dryEnv.nutrients).toBeLessThan(DEFAULT_ENVIRONMENT.nutrients);
   });
 });

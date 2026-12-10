@@ -175,14 +175,18 @@ const TUFTS: ReadonlyArray<readonly [number, number]> = [
 interface CeramicPotProps {
   potStyle: PotStyle;
   shadowOffsetX?: number;
-  isMoist?: boolean;
+  soilMoisture?: number;
 }
 
 export function CeramicPot({
   potStyle,
   shadowOffsetX = 10,
-  isMoist = false,
+  soilMoisture = 75,
 }: CeramicPotProps) {
+  const soilOuterColor =
+    soilMoisture < 25 ? '#9c7852' : soilMoisture >= 65 ? '#3d2715' : '#5a3d25';
+  const soilInnerColor =
+    soilMoisture < 25 ? '#b38d64' : soilMoisture >= 65 ? '#4e321b' : '#775333';
   const pal = POT_PALETTES[potStyle] ?? POT_PALETTES.terracotta;
   const [sx, sy] = P(0.04, 0.06, Z_BOTTOM);
   const rimOuterTop = corners(RIM_A, Z_RIM_TOP);
@@ -334,13 +338,13 @@ export function CeramicPot({
         );
       })}
 
-      {/* Central dark soil patch (darkens slightly when freshly watered) */}
+      {/* Central soil patch (reflects Sprout soilMoisture: dry sandy -> rich moist) */}
       <ellipse
         cx={P(0, 0, Z_SOIL_TOP)[0]}
         cy={P(0, 0, Z_SOIL_TOP)[1] + 1}
         rx={34}
         ry={17}
-        fill={isMoist ? '#3d2715' : '#5a3d25'}
+        fill={soilOuterColor}
         opacity={0.92}
         style={{ transition: 'fill 400ms ease' }}
       />
@@ -349,7 +353,7 @@ export function CeramicPot({
         cy={P(0, 0, Z_SOIL_TOP)[1]}
         rx={28}
         ry={14}
-        fill={isMoist ? '#4e321b' : '#775333'}
+        fill={soilInnerColor}
         style={{ transition: 'fill 400ms ease' }}
       />
 

@@ -15,6 +15,7 @@ import { P, VIEW_H, VIEW_W, Z_SOIL_TOP } from './iso';
 
 interface PlantViewportProps {
   plant: PlantState;
+  soilMoisture: number;
   atmosphere: AtmosphereState;
   potStyle: PotStyle;
   lightLevel: number;
@@ -70,6 +71,7 @@ function getPlantMotionClass(
  */
 export function PlantViewport({
   plant,
+  soilMoisture,
   atmosphere,
   potStyle,
   lightLevel,
@@ -280,7 +282,7 @@ export function PlantViewport({
           <CeramicPot
             potStyle={potStyle}
             shadowOffsetX={atmosphere.shadowOffsetX}
-            isMoist={careEffect === 'water' || plant.turgor >= 85}
+            soilMoisture={careEffect === 'water' ? Math.max(soilMoisture, 85) : soilMoisture}
           />
 
           <g transform={`translate(${bx} ${by})`}>
@@ -390,10 +392,10 @@ export function PlantViewport({
               ✕
             </button>
           </div>
-          <Stat label="Growth" value={plant.growthProgress} color="bg-lime-500" />
-          <Stat label="Health" value={plant.health} color="bg-emerald-500" />
-          <Stat label="Energy" value={plant.internalEnergy} color="bg-amber-400" />
-          <Stat label="Hydration" value={plant.turgor} color="bg-sky-400" />
+          <Stat label="Phát triển" value={plant.growthProgress} color="bg-lime-500" />
+          <Stat label="Sức khỏe" value={plant.health} color="bg-emerald-500" />
+          <Stat label="Độ tươi" value={plant.turgor} color="bg-teal-400" />
+          <Stat label="Độ ẩm đất" value={soilMoisture} color="bg-sky-400" />
         </div>
       )}
     </div>

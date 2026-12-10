@@ -24,6 +24,7 @@ import {
 export function App() {
   const {
     plant,
+    soilMoisture,
     events,
     environment,
     isLoading,
@@ -172,6 +173,7 @@ export function App() {
             <div className="order-1 lg:order-2">
               <PlantViewport
                 plant={displayedPlant}
+                soilMoisture={soilMoisture}
                 atmosphere={activeAtmosphere}
                 potStyle={potStyle}
                 lightLevel={effectiveLight}
@@ -182,7 +184,7 @@ export function App() {
 
             {/* Right Column: Biological Stats + Dedicated Event Log */}
             <div className="space-y-4 order-3">
-              <StatsPanel plant={displayedPlant} />
+              <StatsPanel plant={displayedPlant} soilMoisture={soilMoisture} />
               <EventLog events={events} />
             </div>
           </div>
