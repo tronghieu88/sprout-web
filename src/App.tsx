@@ -1,6 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { CareAction } from 'floragen';
 import { usePlantStore } from '@/store/plantStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import {
+  computeAtmosphere,
+  getCurrentLocalHourFloat,
+  sampleToEnvironmentSnapshot,
+  startBrowserEnvObserver,
+  type AtmosphereState,
+} from '@/services/browserEnv';
 import { PlantViewport } from '@/components/terrarium/PlantViewport';
+import { CareToolbar } from '@/components/controls/CareToolbar';
+import {
+  StatsPanel,
+  TerrariumCustomization,
+} from '@/components/controls/StatsPanel';
+import { EventLog } from '@/components/controls/EventLog';
 import {
   DevPreviewBar,
   type DevVisualOverride,
@@ -9,12 +24,23 @@ import {
 export function App() {
   const {
     plant,
+    events,
+    environment,
     isLoading,
     initOrRestore,
     syncOffline,
+    applyCare,
+    updateEnvironment,
     fastForwardHours,
     resetPlant,
   } = usePlantStore();
+
+  const { potStyle, envMode, setPotStyle, setEnvMode } = useSettingsStore();
+
+  const [atmosphere, setAtmosphere] = useState<AtmosphereState>(() =>
+    computeAtmosphere(getCurrentLocalHourFloat())
+  );
+  const [careEffect, setCareEffect] = useState<CareAction | null>(null);
   const [devOverride, setDevOverride] = useState<DevVisualOverride | null>(null);
 
   useEffect(() => {
@@ -32,6 +58,41 @@ export function App() {
     };
   }, [initOrRestore, syncOffline]);
 
+  useEffect(() => {
+    const stop = startBrowserEnvObserver((sample) => {
+      setAtmosphere(sample.atmosphere);
+      if (useSettingsStore.getState().envMode === 'auto') {
+        const currentEnv = usePlantStore.getState().environment;
+        updateEnvironment(sampleToEnvironmentSnapshot(sample, currentEnv));
+      }
+    });
+    return stop;
+  }, [updateEnvironment]);
+
+  const handleCare = useCallback(
+    async (action: CareAction) => {
+      setCareEffect(action);
+      await applyCare(action);
+      window.setTimeout(() => {
+        setCareEffect((prev) => (prev === action ? null : prev));
+      }, 950);
+    },
+    [applyCare]
+  );
+
+  const handlePlantNewSeed = useCallback(
+    async (speciesId: string) => {
+      setDevOverride(null);
+      await resetPlant(speciesId);
+    },
+    [resetPlant]
+  );
+
+  const activeAtmosphere =
+    import.meta.env.DEV && devOverride?.hourOverride != null
+      ? computeAtmosphere(devOverride.hourOverride)
+      : atmosphere;
+
   const displayedPlant =
     import.meta.env.DEV && plant && devOverride
       ? {
@@ -43,40 +104,76 @@ export function App() {
         }
       : plant;
 
+  const effectiveLight =
+    import.meta.env.DEV && devOverride?.hourOverride != null
+      ? activeAtmosphere.naturalLightLevel
+      : environment.lightLevel;
+
+  const effectiveResting =
+    import.meta.env.DEV && devOverride?.hourOverride != null
+      ? activeAtmosphere.isNight
+      : environment.isRestingCycle;
+
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-6">
-      <div className="text-center space-y-3 max-w-md w-full">
-        <h1 className="text-3xl font-bold tracking-tight text-emerald-800">
-          Sprout
-        </h1>
-        <p className="text-stone-600">
-          2.5D Digital Terrarium powered by Floragen Engine
-        </p>
+    <main className="min-h-screen flex flex-col justify-center px-4 py-5 sm:px-6 lg:h-screen lg:overflow-hidden">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+        <header className="flex flex-col items-center justify-between gap-1 text-center sm:flex-row sm:text-left">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-emerald-900">
+              Sprout
+            </h1>
+            <p className="text-xs text-stone-500">
+              2.5D Digital Terrarium powered by Floragen Engine
+            </p>
+          </div>
+          <p className="text-[11px] text-stone-400">
+            Nhấn giữ và kéo để xoay nghiêng chậu · Click vào cây để xem nhanh chỉ số
+          </p>
+        </header>
 
-        {displayedPlant && <PlantViewport plant={displayedPlant} />}
+        {isLoading || !displayedPlant ? (
+          <div className="py-16 text-center text-sm text-stone-500">
+            Đang tải terrarium...
+          </div>
+        ) : (
+          <div className="grid items-center gap-5 lg:grid-cols-[310px_minmax(0,1fr)_310px]">
+            {/* Left Column: Care & Environment + Customization */}
+            <div className="space-y-4 order-2 lg:order-1">
+              <CareToolbar
+                environment={environment}
+                envMode={envMode}
+                onEnvModeChange={setEnvMode}
+                onCare={(action) => void handleCare(action)}
+                onEnvironmentChange={updateEnvironment}
+                disabled={displayedPlant.healthStatus === 'dead'}
+              />
+              <TerrariumCustomization
+                currentSpeciesId={displayedPlant.speciesId}
+                potStyle={potStyle}
+                onPotStyleChange={setPotStyle}
+                onPlantNewSeed={(speciesId) => void handlePlantNewSeed(speciesId)}
+              />
+            </div>
 
-        {isLoading ? (
-          <p className="text-sm text-stone-500">Loading terrarium...</p>
-        ) : displayedPlant ? (
-          <div className="rounded-xl border border-stone-200 bg-white p-4 text-left text-sm space-y-1 shadow-sm">
-            <div>
-              <span className="font-medium text-stone-700">Species:</span>{' '}
-              {displayedPlant.speciesId}
+            {/* Center Column: Hero 2.5D Terrarium */}
+            <div className="order-1 lg:order-2">
+              <PlantViewport
+                plant={displayedPlant}
+                atmosphere={activeAtmosphere}
+                potStyle={potStyle}
+                lightLevel={effectiveLight}
+                isRestingCycle={effectiveResting}
+                careEffect={careEffect}
+              />
             </div>
-            <div>
-              <span className="font-medium text-stone-700">Stage:</span>{' '}
-              {displayedPlant.growthStage} ({displayedPlant.growthProgress.toFixed(1)}%)
-            </div>
-            <div>
-              <span className="font-medium text-stone-700">Health:</span>{' '}
-              {displayedPlant.healthStatus} ({displayedPlant.health.toFixed(1)}/100)
-            </div>
-            <div>
-              <span className="font-medium text-stone-700">Energy:</span>{' '}
-              {displayedPlant.internalEnergy.toFixed(1)}/100
+
+            {/* Right Column: Biological Stats + Dedicated Event Log */}
+            <div className="space-y-4 order-3">
+              <StatsPanel plant={displayedPlant} />
+              <EventLog events={events} />
             </div>
           </div>
-        ) : null}
+        )}
       </div>
 
       {import.meta.env.DEV && plant && (
@@ -85,7 +182,7 @@ export function App() {
           override={devOverride}
           onOverrideChange={setDevOverride}
           onFastForward={fastForwardHours}
-          onReset={() => resetPlant()}
+          onReset={() => resetPlant(plant.speciesId)}
         />
       )}
     </main>

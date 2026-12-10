@@ -1,3 +1,4 @@
+import type { PotStyle } from '@/store/settingsStore';
 import {
   BODY_BOT_A,
   BODY_TOP_A,
@@ -15,35 +16,119 @@ import {
   taperedFrontRight,
 } from './iso';
 
+interface PotPalette {
+  topStart: string;
+  topEnd: string;
+  topStroke: string;
+  rimSpec: string;
+  rimFlStart: string;
+  rimFlEnd: string;
+  rimFrStart: string;
+  rimFrEnd: string;
+  lipUnder: string;
+  bodyFlTop: string;
+  bodyFlMid: string;
+  bodyFlBot: string;
+  bodyFrTop: string;
+  bodyFrMid: string;
+  bodyFrBot: string;
+  innerL: string;
+  innerR: string;
+  cornerHi: string;
+}
+
+const POT_PALETTES: Record<PotStyle, PotPalette> = {
+  terracotta: {
+    topStart: '#e29068',
+    topEnd: '#c56d46',
+    topStroke: '#a85634',
+    rimSpec: '#f5ba9a',
+    rimFlStart: '#d47b54',
+    rimFlEnd: '#ba623d',
+    rimFrStart: '#b8603b',
+    rimFrEnd: '#994b2b',
+    lipUnder: '#7a381d',
+    bodyFlTop: '#bd6540',
+    bodyFlMid: '#c8704a',
+    bodyFlBot: '#9f4d2c',
+    bodyFrTop: '#9d4b2b',
+    bodyFrMid: '#ab5734',
+    bodyFrBot: '#813b1f',
+    innerL: '#8e4526',
+    innerR: '#75371d',
+    cornerHi: '#e8a17e',
+  },
+  'ceramic-white': {
+    topStart: '#faf7f2',
+    topEnd: '#e6dfd5',
+    topStroke: '#c9bfb2',
+    rimSpec: '#ffffff',
+    rimFlStart: '#f2ece4',
+    rimFlEnd: '#dfd7cb',
+    rimFrStart: '#dcd3c7',
+    rimFrEnd: '#c7bdb0',
+    lipUnder: '#a69c8f',
+    bodyFlTop: '#e3dbd0',
+    bodyFlMid: '#ede7de',
+    bodyFlBot: '#cfc6b9',
+    bodyFrTop: '#cbc2b5',
+    bodyFrMid: '#d5cdc0',
+    bodyFrBot: '#b5ac9f',
+    innerL: '#b9afa2',
+    innerR: '#9e9487',
+    cornerHi: '#ffffff',
+  },
+  'slate-stone': {
+    topStart: '#858f99',
+    topEnd: '#68727d',
+    topStroke: '#505963',
+    rimSpec: '#b0b9c2',
+    rimFlStart: '#757f8a',
+    rimFlEnd: '#5e6873',
+    rimFrStart: '#5e6873',
+    rimFrEnd: '#49525c',
+    lipUnder: '#363d45',
+    bodyFlTop: '#636d78',
+    bodyFlMid: '#6d7782',
+    bodyFlBot: '#4d5661',
+    bodyFrTop: '#4e5761',
+    bodyFrMid: '#58626d',
+    bodyFrBot: '#3c444d',
+    innerL: '#4a535c',
+    innerR: '#3a414a',
+    cornerHi: '#9ea8b3',
+  },
+};
+
 /* ------------------------------------------------------------------ */
 /* Shared gradients / filters                                          */
 /* ------------------------------------------------------------------ */
 
-export function TerrariumDefs() {
+export function TerrariumDefs({ potStyle }: { potStyle: PotStyle }) {
+  const pal = POT_PALETTES[potStyle] ?? POT_PALETTES.terracotta;
   return (
     <defs>
-      {/* Matte terracotta ceramic gradients */}
       <linearGradient id="tg-pot-top" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#e29068" />
-        <stop offset="1" stopColor="#c56d46" />
+        <stop offset="0" stopColor={pal.topStart} />
+        <stop offset="1" stopColor={pal.topEnd} />
       </linearGradient>
       <linearGradient id="tg-rim-fl" x1="0" y1="0" x2="0.4" y2="1">
-        <stop offset="0" stopColor="#d47b54" />
-        <stop offset="1" stopColor="#ba623d" />
+        <stop offset="0" stopColor={pal.rimFlStart} />
+        <stop offset="1" stopColor={pal.rimFlEnd} />
       </linearGradient>
       <linearGradient id="tg-rim-fr" x1="0" y1="0" x2="0.6" y2="1">
-        <stop offset="0" stopColor="#b8603b" />
-        <stop offset="1" stopColor="#994b2b" />
+        <stop offset="0" stopColor={pal.rimFrStart} />
+        <stop offset="1" stopColor={pal.rimFrEnd} />
       </linearGradient>
       <linearGradient id="tg-body-fl" x1="0" y1="0" x2="0.3" y2="1">
-        <stop offset="0" stopColor="#bd6540" />
-        <stop offset="0.18" stopColor="#c8704a" />
-        <stop offset="1" stopColor="#9f4d2c" />
+        <stop offset="0" stopColor={pal.bodyFlTop} />
+        <stop offset="0.18" stopColor={pal.bodyFlMid} />
+        <stop offset="1" stopColor={pal.bodyFlBot} />
       </linearGradient>
       <linearGradient id="tg-body-fr" x1="0" y1="0" x2="0.5" y2="1">
-        <stop offset="0" stopColor="#9d4b2b" />
-        <stop offset="0.18" stopColor="#ab5734" />
-        <stop offset="1" stopColor="#813b1f" />
+        <stop offset="0" stopColor={pal.bodyFrTop} />
+        <stop offset="0.18" stopColor={pal.bodyFrMid} />
+        <stop offset="1" stopColor={pal.bodyFrBot} />
       </linearGradient>
 
       {/* Moss & organic accents */}
@@ -87,8 +172,19 @@ const TUFTS: ReadonlyArray<readonly [number, number]> = [
   [-0.32, 0.7],
 ];
 
-export function CeramicPot() {
-  const [sx, sy] = P(0.06, 0.08, Z_BOTTOM);
+interface CeramicPotProps {
+  potStyle: PotStyle;
+  shadowOffsetX?: number;
+  isMoist?: boolean;
+}
+
+export function CeramicPot({
+  potStyle,
+  shadowOffsetX = 10,
+  isMoist = false,
+}: CeramicPotProps) {
+  const pal = POT_PALETTES[potStyle] ?? POT_PALETTES.terracotta;
+  const [sx, sy] = P(0.04, 0.06, Z_BOTTOM);
   const rimOuterTop = corners(RIM_A, Z_RIM_TOP);
   const rimOuterBot = corners(RIM_A, Z_RIM_BOT);
   const bodyTop = corners(BODY_TOP_A, Z_RIM_BOT);
@@ -98,15 +194,16 @@ export function CeramicPot() {
 
   return (
     <g>
-      {/* Ground shadow */}
+      {/* Dynamic ground shadow following solar angle */}
       <ellipse
-        cx={sx + 10}
+        cx={sx + shadowOffsetX}
         cy={sy + 4}
         rx={148}
         ry={52}
-        fill="#1c3a2c"
+        fill="#152b20"
         opacity={0.26}
         filter="url(#tg-blur)"
+        style={{ transition: 'cx 400ms ease-out' }}
       />
 
       {/* Tapered ceramic pot body */}
@@ -121,13 +218,13 @@ export function CeramicPot() {
       {/* Cast shadow directly underneath the overhanging rim lip */}
       <polygon
         points={taperedFrontLeft(BODY_TOP_A, Z_RIM_BOT, BODY_TOP_A - 0.02, Z_RIM_BOT - 0.1)}
-        fill="#592613"
-        opacity={0.28}
+        fill="#1e1410"
+        opacity={0.22}
       />
       <polygon
         points={taperedFrontRight(BODY_TOP_A, Z_RIM_BOT, BODY_TOP_A - 0.02, Z_RIM_BOT - 0.1)}
-        fill="#441c0d"
-        opacity={0.32}
+        fill="#140c09"
+        opacity={0.26}
       />
       {/* Subtle center corner highlight on the tapered body */}
       <line
@@ -135,12 +232,12 @@ export function CeramicPot() {
         y1={bodyTop.front[1] + 2}
         x2={bodyBot.front[0]}
         y2={bodyBot.front[1] - 2}
-        stroke="#e8a17e"
+        stroke={pal.cornerHi}
         strokeWidth={1.2}
         opacity={0.38}
       />
 
-      {/* Overhanging thick terracotta rim band */}
+      {/* Overhanging thick ceramic rim band */}
       <polygon
         points={taperedFrontLeft(RIM_A, Z_RIM_TOP, RIM_A, Z_RIM_BOT)}
         fill="url(#tg-rim-fl)"
@@ -153,7 +250,7 @@ export function CeramicPot() {
       <polyline
         points={pts(rimOuterBot.left, rimOuterBot.front, rimOuterBot.right)}
         fill="none"
-        stroke="#7a381d"
+        stroke={pal.lipUnder}
         strokeWidth={1.4}
         strokeLinejoin="round"
       />
@@ -163,16 +260,16 @@ export function CeramicPot() {
         y1={rimOuterTop.front[1] + 1}
         x2={rimOuterBot.front[0]}
         y2={rimOuterBot.front[1] - 1}
-        stroke="#f2b594"
+        stroke={pal.rimSpec}
         strokeWidth={1.2}
         opacity={0.5}
       />
 
-      {/* Terracotta top rim face */}
+      {/* Ceramic top rim face */}
       <polygon
         points={faceTop(RIM_A, Z_RIM_TOP)}
         fill="url(#tg-pot-top)"
-        stroke="#a85634"
+        stroke={pal.topStroke}
         strokeWidth={1.2}
         strokeLinejoin="round"
       />
@@ -180,20 +277,20 @@ export function CeramicPot() {
       <polyline
         points={pts(rimOuterTop.left, rimOuterTop.front, rimOuterTop.right)}
         fill="none"
-        stroke="#f5ba9a"
+        stroke={pal.rimSpec}
         strokeWidth={1.8}
         opacity={0.78}
         strokeLinejoin="round"
       />
 
-      {/* Inner rim walls (recess down to the mossy soil surface) */}
+      {/* Inner rim walls */}
       <polygon
         points={pts(rimInner.back, rimInner.left, soilInner.left, soilInner.back)}
-        fill="#8e4526"
+        fill={pal.innerL}
       />
       <polygon
         points={pts(rimInner.back, rimInner.right, soilInner.right, soilInner.back)}
-        fill="#75371d"
+        fill={pal.innerR}
       />
 
       {/* Mossy soil top surface */}
@@ -237,21 +334,23 @@ export function CeramicPot() {
         );
       })}
 
-      {/* Central dark soil patch where the plant emerges */}
+      {/* Central dark soil patch (darkens slightly when freshly watered) */}
       <ellipse
         cx={P(0, 0, Z_SOIL_TOP)[0]}
         cy={P(0, 0, Z_SOIL_TOP)[1] + 1}
         rx={34}
         ry={17}
-        fill="#5a3d25"
+        fill={isMoist ? '#3d2715' : '#5a3d25'}
         opacity={0.92}
+        style={{ transition: 'fill 400ms ease' }}
       />
       <ellipse
         cx={P(0, 0, Z_SOIL_TOP)[0]}
         cy={P(0, 0, Z_SOIL_TOP)[1]}
         rx={28}
         ry={14}
-        fill="#775333"
+        fill={isMoist ? '#4e321b' : '#775333'}
+        style={{ transition: 'fill 400ms ease' }}
       />
 
       {/* Grass tufts */}

@@ -6,6 +6,7 @@ export interface DevVisualOverride {
   growthProgress: number;
   healthStatus: HealthStatus;
   health: number;
+  hourOverride: number | null;
 }
 
 interface DevPreviewBarProps {
@@ -33,15 +34,12 @@ const HEALTH_STATES: { status: HealthStatus; health: number; label: string }[] =
 
 function stageFromProgress(progress: number): GrowthStage {
   if (progress >= 85) return 'mature';
+  if (progress >= 70) return 'flowering';
   if (progress >= 25) return 'growing';
   if (progress >= 5) return 'sprout';
   return 'seed';
 }
 
-/**
- * Dev-only toolbar for testing Floragen fast-forward and previewing all
- * visual growth stages and health statuses without corrupting IndexedDB.
- */
 export function DevPreviewBar({
   plant,
   override,
@@ -49,12 +47,13 @@ export function DevPreviewBar({
   onFastForward,
   onReset,
 }: DevPreviewBarProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const activeProgress = override?.growthProgress ?? plant.growthProgress;
   const activeStage = override?.growthStage ?? plant.growthStage;
   const activeHealth = override?.healthStatus ?? plant.healthStatus;
+  const activeHour = override?.hourOverride ?? null;
 
   const ensureOverride = (patch: Partial<DevVisualOverride>) => {
     const base: DevVisualOverride = override ?? {
@@ -62,6 +61,7 @@ export function DevPreviewBar({
       growthProgress: plant.growthProgress,
       healthStatus: plant.healthStatus,
       health: plant.health,
+      hourOverride: null,
     };
     onOverrideChange({ ...base, ...patch });
   };
@@ -160,6 +160,27 @@ export function DevPreviewBar({
               Quay về cây thật
             </button>
           )}
+        </div>
+
+        {/* Time-of-day solar angle test */}
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] text-stone-300">
+            <span>Giờ trong ngày (Nắng/Bóng)</span>
+            <span className="tabular-nums">
+              {activeHour === null ? 'Auto' : `${activeHour.toFixed(1)}h`}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={23.5}
+            step={0.5}
+            value={activeHour ?? 12}
+            onChange={(e) =>
+              ensureOverride({ hourOverride: Number(e.target.value) })
+            }
+            className="h-1.5 w-full cursor-pointer accent-amber-400"
+          />
         </div>
 
         {/* Growth progress slider */}
