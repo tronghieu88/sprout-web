@@ -36,7 +36,8 @@ export function App() {
     resetPlant,
   } = usePlantStore();
 
-  const { potStyle, envMode, setPotStyle, setEnvMode } = useSettingsStore();
+  const { potStyle, envMode, timeScale, setPotStyle, setEnvMode, setTimeScale } =
+    useSettingsStore();
 
   const [atmosphere, setAtmosphere] = useState<AtmosphereState>(() =>
     computeAtmosphere(getCurrentLocalHourFloat())
@@ -53,18 +54,19 @@ export function App() {
       }
     };
 
+    const tickIntervalMs = timeScale > 1 ? 5_000 : 60_000;
     const liveTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void syncLive();
       }
-    }, 60_000);
+    }, tickIntervalMs);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.clearInterval(liveTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [initOrRestore, syncOffline, syncLive]);
+  }, [initOrRestore, syncOffline, syncLive, timeScale]);
 
   useEffect(() => {
     const stop = startBrowserEnvObserver((sample) => {
@@ -150,7 +152,9 @@ export function App() {
               <CareToolbar
                 environment={environment}
                 envMode={envMode}
+                timeScale={timeScale}
                 onEnvModeChange={setEnvMode}
+                onTimeScaleChange={setTimeScale}
                 onCare={(action) => void handleCare(action)}
                 onEnvironmentChange={updateEnvironment}
                 disabled={displayedPlant.healthStatus === 'dead'}

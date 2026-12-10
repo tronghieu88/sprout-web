@@ -1,20 +1,31 @@
-import { Droplets, Sparkles, Sun, Moon, Thermometer, Sprout } from 'lucide-react';
+import { Droplets, FastForward, Moon, Sparkles, Sprout, Sun, Thermometer } from 'lucide-react';
 import type { CareAction, EnvironmentSnapshot } from 'floragen';
-import type { EnvControlMode } from '@/store/settingsStore';
+import type { EnvControlMode, TimeScale } from '@/store/settingsStore';
 
 interface CareToolbarProps {
   environment: EnvironmentSnapshot;
   envMode: EnvControlMode;
+  timeScale: TimeScale;
   onEnvModeChange: (mode: EnvControlMode) => void;
+  onTimeScaleChange: (scale: TimeScale) => void;
   onCare: (action: CareAction) => void;
   onEnvironmentChange: (patch: Partial<EnvironmentSnapshot>) => void;
   disabled?: boolean;
 }
 
+const SPEED_OPTIONS: { value: TimeScale; label: string; hint: string }[] = [
+  { value: 1, label: '1x', hint: 'Thời gian thực' },
+  { value: 10, label: '10x', hint: '1 phút = 10 phút' },
+  { value: 60, label: '60x', hint: '1 phút = 1 giờ' },
+  { value: 360, label: '360x', hint: '1 phút = 6 giờ' },
+];
+
 export function CareToolbar({
   environment,
   envMode,
+  timeScale,
   onEnvModeChange,
+  onTimeScaleChange,
   onCare,
   onEnvironmentChange,
   disabled = false,
@@ -161,6 +172,35 @@ export function CareToolbar({
           >
             {environment.isRestingCycle ? 'Đang nghỉ' : 'Hoạt động'}
           </button>
+        </div>
+
+        {/* Simulation Speed (Time Scale) */}
+        <div className="border-t border-stone-100 pt-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs text-stone-600">
+            <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <FastForward className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Tốc độ thời gian</span>
+            </span>
+            <span className="text-[11px] text-stone-400">
+              {SPEED_OPTIONS.find((s) => s.value === timeScale)?.hint}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-stone-100 p-0.5 text-[11px]">
+            {SPEED_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onTimeScaleChange(opt.value)}
+                className={`rounded-md py-1 font-medium whitespace-nowrap transition ${
+                  timeScale === opt.value
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-stone-500 hover:text-stone-700'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </section>

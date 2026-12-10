@@ -79,47 +79,54 @@ export function syncPlantOffline(
   );
 }
 
+const MAX_SIM_CATCHUP_MS = 720 * 60 * 60 * 1000; // Cap at 30 simulated days per sync
+
 /**
- * Advances the plant from `lastUpdatedAt` up to `now` using real elapsed minutes.
- * Handles both multi-hour offline gaps (10-min chunks) and live foreground ticks (1+ min).
+ * Advances the plant using real elapsed wall-clock time multiplied by `timeScale`.
+ * Keeps `lastRealSyncAt` separate from virtual `plant.lastUpdatedAt` so speed multipliers
+ * never collide with real-world timestamps.
  */
 export function syncPlantLive(
   plant: PlantState,
   currentEnv: EnvironmentSnapshot,
-  now = Date.now()
+  now = Date.now(),
+  timeScale = 1,
+  lastRealSyncAt = plant.lastUpdatedAt
 ): StepResult {
   if (plant.healthStatus === 'dead') {
     return { state: plant, events: [] };
   }
 
-  const elapsedMs = now - plant.lastUpdatedAt;
-  if (elapsedMs < 60_000) {
+  const realElapsedMs = Math.max(0, now - lastRealSyncAt);
+  const simElapsedMs = Math.min(realElapsedMs * timeScale, MAX_SIM_CATCHUP_MS);
+  if (simElapsedMs < 60_000) {
     return { state: plant, events: [] };
   }
 
+  const targetSimTs = plant.lastUpdatedAt + simElapsedMs;
   const species = getSpeciesById(plant.speciesId);
   let current = plant;
   const allEvents = [];
 
-  if (elapsedMs >= 10 * 60_000) {
+  if (simElapsedMs >= 10 * 60_000) {
     const offlineResult = simulateOffline(
       current,
       species,
       current.lastUpdatedAt,
-      now,
+      targetSimTs,
       createOfflineEnvEstimator(currentEnv)
     );
     current = offlineResult.state;
     allEvents.push(...offlineResult.events);
   }
 
-  const remainingMs = now - current.lastUpdatedAt;
+  const remainingMs = targetSimTs - current.lastUpdatedAt;
   if (remainingMs >= 60_000 && current.healthStatus !== 'dead') {
     const dtMinutes = remainingMs / 60_000;
     const liveResult = stepSimulation(
       current,
       species,
-      { ...currentEnv, timestamp: now, source: 'observed' },
+      { ...currentEnv, timestamp: targetSimTs, source: 'observed' },
       dtMinutes
     );
     current = liveResult.state;

@@ -10,6 +10,7 @@ export interface StoredPlantRecord {
   key: string;
   state: PlantState;
   savedAt: number;
+  lastRealSyncAt?: number;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -31,7 +32,10 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function savePlantState(state: PlantState): Promise<void> {
+export async function savePlantState(
+  state: PlantState,
+  lastRealSyncAt = Date.now()
+): Promise<void> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PLANT_STORE, 'readwrite');
@@ -40,6 +44,7 @@ export async function savePlantState(state: PlantState): Promise<void> {
       key: ACTIVE_PLANT_KEY,
       state,
       savedAt: Date.now(),
+      lastRealSyncAt,
     };
     store.put(record);
     tx.oncomplete = () => {
@@ -53,7 +58,7 @@ export async function savePlantState(state: PlantState): Promise<void> {
   });
 }
 
-export async function loadPlantState(): Promise<PlantState | null> {
+export async function loadPlantRecord(): Promise<StoredPlantRecord | null> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PLANT_STORE, 'readonly');
@@ -63,13 +68,18 @@ export async function loadPlantState(): Promise<PlantState | null> {
     request.onsuccess = () => {
       db.close();
       const record = request.result as StoredPlantRecord | undefined;
-      resolve(record?.state ?? null);
+      resolve(record ?? null);
     };
     request.onerror = () => {
       db.close();
       reject(request.error);
     };
   });
+}
+
+export async function loadPlantState(): Promise<PlantState | null> {
+  const record = await loadPlantRecord();
+  return record?.state ?? null;
 }
 
 export async function appendEvents(events: SimulationEvent[]): Promise<void> {

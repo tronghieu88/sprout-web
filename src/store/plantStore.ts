@@ -17,15 +17,17 @@ import {
 import {
   appendEvents,
   clearTerrariumData,
-  loadPlantState,
+  loadPlantRecord,
   loadRecentEvents,
   savePlantState,
 } from '@/services/storage';
+import { useSettingsStore } from '@/store/settingsStore';
 
 interface PlantStoreState {
   plant: PlantState | null;
   events: SimulationEvent[];
   environment: EnvironmentSnapshot;
+  lastRealSyncAt: number;
   isLoading: boolean;
   initOrRestore: () => Promise<void>;
   syncOffline: () => Promise<void>;
@@ -41,72 +43,78 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
   plant: null,
   events: [],
   environment: { ...DEFAULT_ENVIRONMENT },
+  lastRealSyncAt: Date.now(),
   isLoading: true,
 
   initOrRestore: async () => {
     set({ isLoading: true });
     try {
-      const saved = await loadPlantState();
+      const record = await loadPlantRecord();
       const recentEvents = await loadRecentEvents(50);
 
-      if (!saved) {
-        const fresh = createInitialPlant(SUN_MOSS.id);
-        await savePlantState(fresh);
-        set({ plant: fresh, events: recentEvents, isLoading: false });
+      if (!record) {
+        const now = Date.now();
+        const fresh = createInitialPlant(SUN_MOSS.id, now);
+        await savePlantState(fresh, now);
+        set({ plant: fresh, events: recentEvents, lastRealSyncAt: now, isLoading: false });
         return;
       }
 
-      const { state: synced, events: offlineEvents } = syncPlantOffline(
-        saved,
-        get().environment
+      const now = Date.now();
+      const timeScale = useSettingsStore.getState().timeScale;
+      const lastReal = record.lastRealSyncAt ?? record.state.lastUpdatedAt;
+      const { state: synced, events: offlineEvents } = syncPlantLive(
+        record.state,
+        get().environment,
+        now,
+        timeScale,
+        lastReal
       );
 
-      if (offlineEvents.length > 0 || synced.lastUpdatedAt !== saved.lastUpdatedAt) {
-        await savePlantState(synced);
+      if (offlineEvents.length > 0 || synced.lastUpdatedAt !== record.state.lastUpdatedAt) {
+        await savePlantState(synced, now);
         await appendEvents(offlineEvents);
       }
 
       set({
         plant: synced,
         events: [...offlineEvents.slice().reverse(), ...recentEvents].slice(0, 50),
+        lastRealSyncAt: now,
         isLoading: false,
       });
     } catch {
-      const fallback = createInitialPlant(SUN_MOSS.id);
-      set({ plant: fallback, isLoading: false });
+      const now = Date.now();
+      const fallback = createInitialPlant(SUN_MOSS.id, now);
+      set({ plant: fallback, lastRealSyncAt: now, isLoading: false });
     }
   },
 
   syncOffline: async () => {
-    const { plant, environment } = get();
-    if (!plant) return;
-
-    const { state: synced, events } = syncPlantOffline(plant, environment);
-    if (events.length === 0 && synced.lastUpdatedAt === plant.lastUpdatedAt) {
-      return;
-    }
-
-    await savePlantState(synced);
-    await appendEvents(events);
-    set((prev) => ({
-      plant: synced,
-      events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
-    }));
+    await get().syncLive();
   },
 
   syncLive: async () => {
-    const { plant, environment } = get();
+    const { plant, environment, lastRealSyncAt } = get();
     if (!plant) return;
 
-    const { state: synced, events } = syncPlantLive(plant, environment);
+    const now = Date.now();
+    const timeScale = useSettingsStore.getState().timeScale;
+    const { state: synced, events } = syncPlantLive(
+      plant,
+      environment,
+      now,
+      timeScale,
+      lastRealSyncAt
+    );
     if (events.length === 0 && synced.lastUpdatedAt === plant.lastUpdatedAt) {
       return;
     }
 
-    await savePlantState(synced);
+    await savePlantState(synced, now);
     await appendEvents(events);
     set((prev) => ({
       plant: synced,
+      lastRealSyncAt: now,
       events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
     }));
   },
@@ -115,17 +123,19 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
     const { plant, environment } = get();
     if (!plant) return;
 
+    const now = Date.now();
     const currentEnv: EnvironmentSnapshot = {
       ...environment,
-      timestamp: Date.now(),
+      timestamp: plant.lastUpdatedAt + dtMinutes * 60_000,
     };
     const { state: nextPlant, events } = stepPlantOnce(plant, currentEnv, dtMinutes);
 
-    await savePlantState(nextPlant);
+    await savePlantState(nextPlant, now);
     await appendEvents(events);
     set((prev) => ({
       plant: nextPlant,
       environment: currentEnv,
+      lastRealSyncAt: now,
       events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
     }));
   },
@@ -134,6 +144,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
     const { plant, environment } = get();
     if (!plant || hours <= 0) return;
 
+    const now = Date.now();
     const targetTimestamp = plant.lastUpdatedAt + hours * 60 * 60 * 1000;
     const { state: nextPlant, events } = syncPlantOffline(
       plant,
@@ -141,20 +152,21 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       targetTimestamp
     );
 
-    await savePlantState(nextPlant);
+    await savePlantState(nextPlant, now);
     await appendEvents(events);
     set((prev) => ({
       plant: nextPlant,
+      lastRealSyncAt: now,
       events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
     }));
   },
 
   applyCare: async (action: CareAction) => {
-    const { plant } = get();
+    const { plant, lastRealSyncAt } = get();
     if (!plant) return;
 
-    const { state: nextPlant, events } = careForPlant(plant, action);
-    await savePlantState(nextPlant);
+    const { state: nextPlant, events } = careForPlant(plant, action, plant.lastUpdatedAt);
+    await savePlantState(nextPlant, lastRealSyncAt);
     await appendEvents(events);
     set((prev) => ({
       plant: nextPlant,
@@ -174,8 +186,9 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
 
   resetPlant: async (speciesId = SUN_MOSS.id) => {
     await clearTerrariumData();
-    const fresh = createInitialPlant(speciesId);
-    await savePlantState(fresh);
-    set({ plant: fresh, events: [] });
+    const now = Date.now();
+    const fresh = createInitialPlant(speciesId, now);
+    await savePlantState(fresh, now);
+    set({ plant: fresh, events: [], lastRealSyncAt: now });
   },
 }));

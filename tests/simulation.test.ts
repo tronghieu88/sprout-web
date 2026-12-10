@@ -52,4 +52,21 @@ describe('Floragen simulation integration', () => {
     expect(live.ageHours).toBeGreaterThan(plant.ageHours);
     expect(live.lastUpdatedAt).toBe(oneMinuteLater);
   });
+
+  it('scales elapsed simulation time when timeScale > 1', () => {
+    const now = 1_700_000_000_000;
+    const plant = createInitialPlant(SUN_MOSS.id, now, 42);
+    const oneRealMinLater = now + 60_000;
+
+    const { state: scaled } = syncPlantLive(
+      plant,
+      DEFAULT_ENVIRONMENT,
+      oneRealMinLater,
+      60,
+      now
+    );
+
+    expect(scaled.ageHours).toBeCloseTo(1, 3);
+    expect(scaled.lastUpdatedAt).toBe(now + 60 * 60_000);
+  });
 });
