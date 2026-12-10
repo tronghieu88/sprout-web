@@ -35,6 +35,7 @@ export function App() {
     plant,
     soilMoisture,
     weather,
+    isFetchingWeather,
     liveWeatherError,
     events,
     environment,
@@ -230,7 +231,11 @@ export function App() {
         }
       : environment;
 
-  const weatherAdjustedEnv = applyWeatherToEnvironment(baseEnvForDisplay, weather);
+  const weatherAdjustedEnv = applyWeatherToEnvironment(
+    baseEnvForDisplay,
+    weather,
+    weatherMode === 'live'
+  );
 
   return (
     <main className="min-h-screen flex flex-col justify-center px-4 py-4 sm:px-6">
@@ -258,13 +263,14 @@ export function App() {
             {/* Left Column: Care & Weather & Environment + Customization */}
             <div className="space-y-3 order-2 lg:order-1">
               <CareToolbar
-                environment={weatherAdjustedEnv}
+                environment={baseEnvForDisplay}
                 envMode={envMode}
                 timeScale={timeScale}
                 weather={weather}
                 weatherMode={weatherMode}
                 dayMode={dayMode}
                 isNight={activeAtmosphere.isNight}
+                isFetchingWeather={isFetchingWeather}
                 liveWeatherError={liveWeatherError}
                 onEnvModeChange={setEnvMode}
                 onTimeScaleChange={(scale) => void handleTimeScaleChange(scale)}

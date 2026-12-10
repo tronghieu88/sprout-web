@@ -62,13 +62,19 @@ export function getAutoWeatherForTimestamp(timestamp: number, seed = 42): Weathe
 
 export function applyWeatherToEnvironment(
   env: EnvironmentSnapshot,
-  weather: WeatherType
+  weather: WeatherType,
+  skipTempOffset = false
 ): EnvironmentSnapshot {
   const profile = WEATHER_PROFILES[weather];
+  const effectiveTempOffset = skipTempOffset
+    ? 0
+    : weather === 'sunny' && env.isRestingCycle
+      ? 0
+      : profile.tempOffset;
   return {
     ...env,
     lightLevel: Math.max(0, Math.min(100, Math.round(env.lightLevel * profile.lightMultiplier))),
-    tempLevel: Math.max(0, Math.min(100, Math.round(env.tempLevel + profile.tempOffset))),
+    tempLevel: Math.max(0, Math.min(100, Math.round(env.tempLevel + effectiveTempOffset))),
   };
 }
 

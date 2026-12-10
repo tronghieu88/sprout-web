@@ -36,6 +36,7 @@ interface PlantStoreState {
   plant: PlantState | null;
   soilMoisture: number;
   weather: WeatherType;
+  isFetchingWeather: boolean;
   liveWeatherError: string | null;
   events: SimulationEvent[];
   environment: EnvironmentSnapshot;
@@ -63,6 +64,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
   plant: null,
   soilMoisture: INITIAL_SOIL_MOISTURE,
   weather: 'sunny',
+  isFetchingWeather: false,
   liveWeatherError: null,
   events: [],
   environment: { ...DEFAULT_ENVIRONMENT },
@@ -211,10 +213,12 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       return;
     }
 
+    set({ isFetchingWeather: true, liveWeatherError: null });
     try {
       const result = await fetchLocalLiveWeather();
       set((prev) => ({
         weather: result.weather,
+        isFetchingWeather: false,
         liveWeatherError: null,
         environment:
           typeof result.tempLevel === 'number'
@@ -227,6 +231,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       const seed = plant?.personality.seed ?? 42;
       set({
         weather: getAutoWeatherForTimestamp(ts, seed),
+        isFetchingWeather: false,
         liveWeatherError:
           err instanceof Error ? err.message : 'Không lấy được thời tiết thực tế.',
       });
@@ -244,12 +249,14 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
         plant.lastUpdatedAt + dtMinutes * 60_000,
         plant.personality.seed
       );
+    const isLiveWeather = useSettingsStore.getState().weatherMode === 'live';
     const weatherEnv = applyWeatherToEnvironment(
       {
         ...environment,
         timestamp: plant.lastUpdatedAt + dtMinutes * 60_000,
       },
-      activeWeather
+      activeWeather,
+      isLiveWeather
     );
     const nextMoisture = evaporateSoilMoisture(
       soilMoisture,

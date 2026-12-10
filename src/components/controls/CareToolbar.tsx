@@ -23,6 +23,7 @@ interface CareToolbarProps {
   weatherMode: WeatherMode;
   dayMode: DayPeriodMode;
   isNight: boolean;
+  isFetchingWeather?: boolean;
   liveWeatherError: string | null;
   onEnvModeChange: (mode: EnvControlMode) => void;
   onTimeScaleChange: (scale: TimeScale) => void;
@@ -56,6 +57,7 @@ export function CareToolbar({
   weatherMode,
   dayMode,
   isNight,
+  isFetchingWeather = false,
   liveWeatherError,
   onEnvModeChange,
   onTimeScaleChange,
@@ -184,6 +186,9 @@ export function CareToolbar({
           })}
         </div>
 
+        {isFetchingWeather && (
+          <p className="text-[10px] text-sky-600">Đang lấy thời tiết theo vị trí...</p>
+        )}
         {liveWeatherError && (
           <p className="text-[10px] text-amber-700">{liveWeatherError}</p>
         )}
