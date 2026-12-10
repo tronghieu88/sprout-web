@@ -4,6 +4,7 @@ import {
   createInitialPlant,
   DEFAULT_ENVIRONMENT,
   stepPlantOnce,
+  syncPlantLive,
   syncPlantOffline,
 } from '@/services/simulation';
 
@@ -39,5 +40,16 @@ describe('Floragen simulation integration', () => {
 
     expect(synced.ageHours).toBeGreaterThan(plant.ageHours);
     expect(synced.lastUpdatedAt).toBe(twoHoursLater);
+  });
+
+  it('advances plant continuously during 1-minute live ticks', () => {
+    const now = 1_700_000_000_000;
+    const plant = createInitialPlant(SUN_MOSS.id, now, 42);
+    const oneMinuteLater = now + 60_000;
+
+    const { state: live } = syncPlantLive(plant, DEFAULT_ENVIRONMENT, oneMinuteLater);
+
+    expect(live.ageHours).toBeGreaterThan(plant.ageHours);
+    expect(live.lastUpdatedAt).toBe(oneMinuteLater);
   });
 });

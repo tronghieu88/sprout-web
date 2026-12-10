@@ -117,14 +117,16 @@ export function CareToolbar({
           />
         </div>
 
-        {/* Temp slider */}
+        {/* Temp slider (maps 0-100 normalized Floragen tempLevel <-> 10°C-40°C display) */}
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs text-stone-600">
             <span className="flex items-center gap-1.5">
               <Thermometer className="h-3.5 w-3.5 text-rose-500" />
               Nhiệt độ
             </span>
-            <span className="tabular-nums font-medium">{Math.round(environment.tempLevel)}%</span>
+            <span className="tabular-nums font-medium">
+              {(10 + (environment.tempLevel / 100) * 30).toFixed(1)}°C
+            </span>
           </div>
           <input
             type="range"

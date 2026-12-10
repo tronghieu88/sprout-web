@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { BUILTIN_SPECIES, type PlantState } from 'floragen';
 import {
   Activity,
@@ -114,6 +115,7 @@ export function StatsPanel({ plant }: StatsPanelProps) {
 
 interface TerrariumCustomizationProps {
   currentSpeciesId: string;
+  isDead?: boolean;
   potStyle: PotStyle;
   onPotStyleChange: (style: PotStyle) => void;
   onPlantNewSeed: (speciesId: string) => void;
@@ -127,11 +129,28 @@ const POT_OPTIONS: { id: PotStyle; label: string; swatch: string }[] = [
 
 export function TerrariumCustomization({
   currentSpeciesId,
+  isDead = false,
   potStyle,
   onPotStyleChange,
   onPlantNewSeed,
 }: TerrariumCustomizationProps) {
   const speciesList = Object.values(BUILTIN_SPECIES);
+  const [confirmSpeciesId, setConfirmSpeciesId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmSpeciesId) return;
+    const timer = window.setTimeout(() => setConfirmSpeciesId(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmSpeciesId]);
+
+  const handleSeedRequest = (speciesId: string) => {
+    if (isDead || confirmSpeciesId === speciesId) {
+      setConfirmSpeciesId(null);
+      onPlantNewSeed(speciesId);
+      return;
+    }
+    setConfirmSpeciesId(speciesId);
+  };
 
   return (
     <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-3 text-left">
@@ -158,30 +177,55 @@ export function TerrariumCustomization({
         </div>
       </div>
 
-      <div className="border-t border-stone-100 pt-2.5">
-        <div className="mb-1.5 flex items-center justify-between">
+      <div className="border-t border-stone-100 pt-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
             Gieo hạt loài mới
           </span>
-          <RefreshCw className="h-3 w-3 text-stone-400" />
+          <button
+            type="button"
+            onClick={() => handleSeedRequest(currentSpeciesId)}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition ${
+              confirmSpeciesId === currentSpeciesId
+                ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+            }`}
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>
+              {confirmSpeciesId === currentSpeciesId
+                ? 'Bấm lại để xác nhận'
+                : 'Trồng lại từ đầu'}
+            </span>
+          </button>
         </div>
+
         <div className="grid grid-cols-2 gap-1.5">
           {speciesList.map((sp) => {
             const active = sp.id === currentSpeciesId;
+            const confirming = confirmSpeciesId === sp.id && !active;
             return (
               <button
                 key={sp.id}
                 type="button"
-                onClick={() => onPlantNewSeed(sp.id)}
+                onClick={() => handleSeedRequest(sp.id)}
                 className={`rounded-lg border px-2.5 py-1.5 text-left transition ${
-                  active
-                    ? 'border-emerald-600 bg-emerald-50/70'
-                    : 'border-stone-200 hover:bg-stone-50'
+                  confirming
+                    ? 'border-rose-400 bg-rose-50'
+                    : active
+                      ? 'border-emerald-600 bg-emerald-50/70'
+                      : 'border-stone-200 hover:bg-stone-50'
                 }`}
               >
-                <div className="text-xs font-semibold text-stone-800">{sp.name}</div>
+                <div className="text-xs font-semibold text-stone-800">
+                  {confirming ? `Gieo ${sp.name}?` : sp.name}
+                </div>
                 <div className="text-[10px] text-stone-500">
-                  {sp.isNocturnal ? 'Ưa đêm' : 'Ưa sáng'}
+                  {confirming
+                    ? 'Bấm lại để trồng mới'
+                    : sp.isNocturnal
+                      ? 'Ưa đêm'
+                      : 'Ưa sáng'}
                 </div>
               </button>
             );

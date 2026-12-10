@@ -29,6 +29,7 @@ export function App() {
     isLoading,
     initOrRestore,
     syncOffline,
+    syncLive,
     applyCare,
     updateEnvironment,
     fastForwardHours,
@@ -52,11 +53,18 @@ export function App() {
       }
     };
 
+    const liveTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncLive();
+      }
+    }, 60_000);
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      window.clearInterval(liveTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [initOrRestore, syncOffline]);
+  }, [initOrRestore, syncOffline, syncLive]);
 
   useEffect(() => {
     const stop = startBrowserEnvObserver((sample) => {
@@ -149,6 +157,7 @@ export function App() {
               />
               <TerrariumCustomization
                 currentSpeciesId={displayedPlant.speciesId}
+                isDead={displayedPlant.healthStatus === 'dead'}
                 potStyle={potStyle}
                 onPotStyleChange={setPotStyle}
                 onPlantNewSeed={(speciesId) => void handlePlantNewSeed(speciesId)}

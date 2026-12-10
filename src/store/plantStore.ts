@@ -11,6 +11,7 @@ import {
   createInitialPlant,
   DEFAULT_ENVIRONMENT,
   stepPlantOnce,
+  syncPlantLive,
   syncPlantOffline,
 } from '@/services/simulation';
 import {
@@ -28,6 +29,7 @@ interface PlantStoreState {
   isLoading: boolean;
   initOrRestore: () => Promise<void>;
   syncOffline: () => Promise<void>;
+  syncLive: () => Promise<void>;
   stepTick: (dtMinutes?: number) => Promise<void>;
   fastForwardHours: (hours: number) => Promise<void>;
   applyCare: (action: CareAction) => Promise<void>;
@@ -80,6 +82,23 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
     if (!plant) return;
 
     const { state: synced, events } = syncPlantOffline(plant, environment);
+    if (events.length === 0 && synced.lastUpdatedAt === plant.lastUpdatedAt) {
+      return;
+    }
+
+    await savePlantState(synced);
+    await appendEvents(events);
+    set((prev) => ({
+      plant: synced,
+      events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
+    }));
+  },
+
+  syncLive: async () => {
+    const { plant, environment } = get();
+    if (!plant) return;
+
+    const { state: synced, events } = syncPlantLive(plant, environment);
     if (events.length === 0 && synced.lastUpdatedAt === plant.lastUpdatedAt) {
       return;
     }

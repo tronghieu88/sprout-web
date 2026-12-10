@@ -79,6 +79,56 @@ export function syncPlantOffline(
   );
 }
 
+/**
+ * Advances the plant from `lastUpdatedAt` up to `now` using real elapsed minutes.
+ * Handles both multi-hour offline gaps (10-min chunks) and live foreground ticks (1+ min).
+ */
+export function syncPlantLive(
+  plant: PlantState,
+  currentEnv: EnvironmentSnapshot,
+  now = Date.now()
+): StepResult {
+  if (plant.healthStatus === 'dead') {
+    return { state: plant, events: [] };
+  }
+
+  const elapsedMs = now - plant.lastUpdatedAt;
+  if (elapsedMs < 60_000) {
+    return { state: plant, events: [] };
+  }
+
+  const species = getSpeciesById(plant.speciesId);
+  let current = plant;
+  const allEvents = [];
+
+  if (elapsedMs >= 10 * 60_000) {
+    const offlineResult = simulateOffline(
+      current,
+      species,
+      current.lastUpdatedAt,
+      now,
+      createOfflineEnvEstimator(currentEnv)
+    );
+    current = offlineResult.state;
+    allEvents.push(...offlineResult.events);
+  }
+
+  const remainingMs = now - current.lastUpdatedAt;
+  if (remainingMs >= 60_000 && current.healthStatus !== 'dead') {
+    const dtMinutes = remainingMs / 60_000;
+    const liveResult = stepSimulation(
+      current,
+      species,
+      { ...currentEnv, timestamp: now, source: 'observed' },
+      dtMinutes
+    );
+    current = liveResult.state;
+    allEvents.push(...liveResult.events);
+  }
+
+  return { state: current, events: allEvents };
+}
+
 export function stepPlantOnce(
   plant: PlantState,
   env: EnvironmentSnapshot,
