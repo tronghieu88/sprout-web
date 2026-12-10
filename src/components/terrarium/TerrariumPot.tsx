@@ -153,23 +153,23 @@ export function TerrariumDefs({ potStyle }: { potStyle: PotStyle }) {
 /* ------------------------------------------------------------------ */
 
 const CLUMPS: ReadonlyArray<readonly [number, number, number]> = [
-  [-0.58, -0.48, 16],
-  [0.52, -0.58, 13],
-  [-0.52, 0.52, 15],
-  [0.58, 0.48, 18],
-  [0.08, 0.68, 11],
-  [-0.76, 0.04, 11],
-  [0.78, -0.08, 10],
-  [0.0, -0.72, 13],
-  [-0.28, -0.24, 9],
-  [0.3, 0.28, 9],
+  [-0.42, -0.36, 12],
+  [0.38, -0.42, 10],
+  [-0.38, 0.38, 11],
+  [0.42, 0.35, 13],
+  [0.06, 0.5, 8],
+  [-0.54, 0.03, 8],
+  [0.56, -0.06, 7.5],
+  [0.0, -0.52, 9.5],
+  [-0.2, -0.18, 7],
+  [0.22, 0.2, 7],
 ];
 
 const TUFTS: ReadonlyArray<readonly [number, number]> = [
-  [-0.66, -0.14],
-  [0.38, -0.66],
-  [0.66, 0.2],
-  [-0.32, 0.7],
+  [-0.48, -0.1],
+  [0.28, -0.48],
+  [0.48, 0.14],
+  [-0.24, 0.5],
 ];
 
 interface CeramicPotProps {
@@ -202,8 +202,8 @@ export function CeramicPot({
       <ellipse
         cx={sx + shadowOffsetX}
         cy={sy + 4}
-        rx={148}
-        ry={52}
+        rx={114}
+        ry={40}
         fill="#152b20"
         opacity={0.26}
         filter="url(#tg-blur)"
@@ -342,8 +342,8 @@ export function CeramicPot({
       <ellipse
         cx={P(0, 0, Z_SOIL_TOP)[0]}
         cy={P(0, 0, Z_SOIL_TOP)[1] + 1}
-        rx={34}
-        ry={17}
+        rx={26}
+        ry={13}
         fill={soilOuterColor}
         opacity={0.92}
         style={{ transition: 'fill 400ms ease' }}
@@ -351,8 +351,8 @@ export function CeramicPot({
       <ellipse
         cx={P(0, 0, Z_SOIL_TOP)[0]}
         cy={P(0, 0, Z_SOIL_TOP)[1]}
-        rx={28}
-        ry={14}
+        rx={21}
+        ry={10.5}
         fill={soilInnerColor}
         style={{ transition: 'fill 400ms ease' }}
       />
@@ -364,13 +364,13 @@ export function CeramicPot({
           <g
             key={i}
             stroke="#5a943a"
-            strokeWidth={1.6}
+            strokeWidth={1.3}
             strokeLinecap="round"
             fill="none"
           >
-            <path d={`M${tx - 3} ${ty} q-1 -8 -4 -12`} />
-            <path d={`M${tx} ${ty} q0 -10 1 -15`} />
-            <path d={`M${tx + 3} ${ty} q2 -8 5 -11`} />
+            <path d={`M${tx - 2.5} ${ty} q-1 -6 -3 -9`} />
+            <path d={`M${tx} ${ty} q0 -8 1 -11`} />
+            <path d={`M${tx + 2.5} ${ty} q1.5 -6 4 -8.5`} />
           </g>
         );
       })}
@@ -378,8 +378,8 @@ export function CeramicPot({
       {/* Smooth decorative pebbles on top of the moss */}
       {(
         [
-          [0.58, -0.34, 13],
-          [-0.64, 0.38, 10],
+          [0.42, -0.24, 9.5],
+          [-0.46, 0.28, 7.5],
         ] as const
       ).map(([x, y, r], i) => {
         const [rx, ry] = P(x, y, Z_SOIL_TOP);

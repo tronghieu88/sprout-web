@@ -8,7 +8,7 @@
  */
 export const S = 80; // pixels per world unit
 export const CX = 200;
-export const CY = 228;
+export const CY = 264;
 export const VIEW_W = 400;
 export const VIEW_H = 440;
 
@@ -25,16 +25,16 @@ export const pts = (...list: Pt[]): string =>
   list.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
 
 // Half-extents (world units) for the tapered terracotta ceramic pot.
-export const RIM_A = 1.15; // outer top rim lip
-export const BODY_TOP_A = 1.06; // upper pot body under the lip
-export const BODY_BOT_A = 0.88; // tapered pot base
-export const SOIL_A = 0.96; // inner soil opening
+export const RIM_A = 0.86; // outer top rim lip
+export const BODY_TOP_A = 0.79; // upper pot body under the lip
+export const BODY_BOT_A = 0.64; // tapered pot base
+export const SOIL_A = 0.72; // inner soil opening
 
 // Heights (world units).
-export const Z_RIM_TOP = 0.12;
+export const Z_RIM_TOP = 0.1;
 export const Z_SOIL_TOP = 0.0;
-export const Z_RIM_BOT = -0.14;
-export const Z_BOTTOM = -1.16;
+export const Z_RIM_BOT = -0.11;
+export const Z_BOTTOM = -0.86;
 
 export function corners(a: number, z: number) {
   return {
