@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { usePlantStore } from '@/store/plantStore';
+import { PlantViewport } from '@/components/terrarium/PlantViewport';
 
 export function App() {
   const { plant, isLoading, initOrRestore, syncOffline } = usePlantStore();
@@ -21,13 +22,15 @@ export function App() {
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-center p-6">
-      <div className="text-center space-y-3 max-w-md">
+      <div className="text-center space-y-3 max-w-md w-full">
         <h1 className="text-3xl font-bold tracking-tight text-emerald-800">
           Sprout
         </h1>
         <p className="text-stone-600">
           2.5D Digital Terrarium powered by Floragen Engine
         </p>
+
+        {plant && <PlantViewport plant={plant} />}
 
         {isLoading ? (
           <p className="text-sm text-stone-500">Loading terrarium...</p>
