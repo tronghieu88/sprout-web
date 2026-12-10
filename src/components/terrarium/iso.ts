@@ -4,13 +4,13 @@
  * share the exact same edges and can never drift apart.
  *
  * World axes: x → front-right, y → front-left, z → up.
- * Screen: the point (0, 0, 0) is the center of the soil surface.
+ * Screen: (0, 0, 0) is the center of the soil surface.
  */
 export const S = 80; // pixels per world unit
 export const CX = 200;
-export const CY = 268;
+export const CY = 228;
 export const VIEW_W = 400;
-export const VIEW_H = 470;
+export const VIEW_H = 440;
 
 const COS30 = Math.cos(Math.PI / 6);
 
@@ -24,15 +24,17 @@ export const P = (x: number, y: number, z: number): Pt => [
 export const pts = (...list: Pt[]): string =>
   list.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
 
-// Half-extents (world units) of the nested boxes.
-export const GLASS_A = 1.0;
-export const SOIL_A = 0.96;
-export const PLINTH_A = 1.1;
+// Half-extents (world units) for the tapered terracotta ceramic pot.
+export const RIM_A = 1.15; // outer top rim lip
+export const BODY_TOP_A = 1.06; // upper pot body under the lip
+export const BODY_BOT_A = 0.88; // tapered pot base
+export const SOIL_A = 0.96; // inner soil opening
 
 // Heights (world units).
-export const Z_GLASS_TOP = 2.1;
-export const Z_BOTTOM = -0.9; // glass / soil bottom
-export const Z_PLINTH_BOTTOM = -1.15;
+export const Z_RIM_TOP = 0.12;
+export const Z_SOIL_TOP = 0.0;
+export const Z_RIM_BOT = -0.14;
+export const Z_BOTTOM = -1.16;
 
 export function corners(a: number, z: number) {
   return {
@@ -43,39 +45,31 @@ export function corners(a: number, z: number) {
   };
 }
 
-export function faceFrontLeft(a: number, zt: number, zb: number): string {
-  const t = corners(a, zt);
-  const b = corners(a, zb);
-  return pts(t.left, t.front, b.front, b.left);
-}
-
-export function faceFrontRight(a: number, zt: number, zb: number): string {
-  const t = corners(a, zt);
-  const b = corners(a, zb);
-  return pts(t.front, t.right, b.right, b.front);
-}
-
-export function faceBackLeft(a: number, zt: number, zb: number): string {
-  const t = corners(a, zt);
-  const b = corners(a, zb);
-  return pts(t.back, t.left, b.left, b.back);
-}
-
-export function faceBackRight(a: number, zt: number, zb: number): string {
-  const t = corners(a, zt);
-  const b = corners(a, zb);
-  return pts(t.back, t.right, b.right, b.back);
-}
-
 export function faceTop(a: number, z: number): string {
   const c = corners(a, z);
   return pts(c.back, c.right, c.front, c.left);
 }
 
-/** Point on the front-left face (u: 0 = left corner → 1 = front corner). */
-export const onFrontLeft = (a: number, u: number, z: number): Pt =>
-  P(-a + u * 2 * a, a, z);
+/** Tapered front-left face connecting half-extent `aTop` at `zTop` to `aBot` at `zBot`. */
+export function taperedFrontLeft(
+  aTop: number,
+  zTop: number,
+  aBot: number,
+  zBot: number
+): string {
+  const t = corners(aTop, zTop);
+  const b = corners(aBot, zBot);
+  return pts(t.left, t.front, b.front, b.left);
+}
 
-/** Point on the front-right face (u: 0 = front corner → 1 = right corner). */
-export const onFrontRight = (a: number, u: number, z: number): Pt =>
-  P(a, a - u * 2 * a, z);
+/** Tapered front-right face connecting half-extent `aTop` at `zTop` to `aBot` at `zBot`. */
+export function taperedFrontRight(
+  aTop: number,
+  zTop: number,
+  aBot: number,
+  zBot: number
+): string {
+  const t = corners(aTop, zTop);
+  const b = corners(aBot, zBot);
+  return pts(t.front, t.right, b.right, b.front);
+}
