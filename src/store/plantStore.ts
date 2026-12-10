@@ -29,6 +29,7 @@ interface PlantStoreState {
   initOrRestore: () => Promise<void>;
   syncOffline: () => Promise<void>;
   stepTick: (dtMinutes?: number) => Promise<void>;
+  fastForwardHours: (hours: number) => Promise<void>;
   applyCare: (action: CareAction) => Promise<void>;
   updateEnvironment: (partial: Partial<EnvironmentSnapshot>) => void;
   resetPlant: (speciesId?: string) => Promise<void>;
@@ -106,6 +107,25 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
     set((prev) => ({
       plant: nextPlant,
       environment: currentEnv,
+      events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
+    }));
+  },
+
+  fastForwardHours: async (hours: number) => {
+    const { plant, environment } = get();
+    if (!plant || hours <= 0) return;
+
+    const targetTimestamp = plant.lastUpdatedAt + hours * 60 * 60 * 1000;
+    const { state: nextPlant, events } = syncPlantOffline(
+      plant,
+      environment,
+      targetTimestamp
+    );
+
+    await savePlantState(nextPlant);
+    await appendEvents(events);
+    set((prev) => ({
+      plant: nextPlant,
       events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
     }));
   },
