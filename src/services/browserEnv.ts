@@ -88,8 +88,8 @@ export function startBrowserEnvObserver(
   const emit = () => {
     const isPageVisible = document.visibilityState === 'visible';
     const rawActivity = isPageVisible
-      ? Math.min(100, Math.round((recentInteractions / 18) * 100))
-      : 5;
+      ? Math.max(35, Math.min(100, Math.round((recentInteractions / 18) * 100)))
+      : 20;
     recentInteractions = 0;
 
     smoothedActivity = Math.round(smoothedActivity * 0.65 + rawActivity * 0.35);

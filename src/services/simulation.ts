@@ -76,9 +76,9 @@ export function evaporateSoilMoisture(
     return Math.max(floor, Math.min(100, currentMoisture - nightLoss));
   }
 
-  const sunFactor = (env.lightLevel / 100) * 0.9;
-  const heatFactor = (env.tempLevel / 100) * 0.6;
-  const hourlyLoss = (0.4 + sunFactor + heatFactor) * profile.evapMultiplier;
+  const sunFactor = (env.lightLevel / 100) * 0.5;
+  const heatFactor = (env.tempLevel / 100) * 0.35;
+  const hourlyLoss = (0.25 + sunFactor + heatFactor) * profile.evapMultiplier;
   return Math.max(0, Math.min(100, currentMoisture - hourlyLoss * elapsedHours));
 }
 
