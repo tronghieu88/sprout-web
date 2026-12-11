@@ -3,7 +3,9 @@ import { SUN_MOSS } from 'floragen';
 import {
   applySoilMoistureToEnv,
   createInitialPlant,
+  createOfflineEnvEstimator,
   DEFAULT_ENVIRONMENT,
+  diagnoseDeathCause,
   evaporateSoilMoisture,
   stepPlantOnce,
   syncPlantLive,
@@ -117,5 +119,39 @@ describe('Floragen simulation integration', () => {
     const w1 = getAutoWeatherForTimestamp(1_700_000_000_000, 42);
     const w2 = getAutoWeatherForTimestamp(1_700_000_000_000, 42);
     expect(w1).toBe(w2);
+  });
+
+  it('recomputes diurnal light in auto mode even when baseEnv came from night', () => {
+    const nightStart = new Date('2026-12-11T23:00:00').getTime();
+    const noonNextDay = new Date('2026-12-12T12:00:00').getTime();
+    const { estimator } = createOfflineEnvEstimator(
+      { ...DEFAULT_ENVIRONMENT, timestamp: nightStart, lightLevel: 8, isRestingCycle: true },
+      75,
+      42,
+      'sunny',
+      'auto',
+      false,
+      'auto'
+    );
+    const noonEnv = estimator(noonNextDay);
+    expect(noonEnv.isRestingCycle).toBe(false);
+    expect(noonEnv.lightLevel).toBeGreaterThan(70);
+  });
+
+  it('diagnoses death cause for lifespan and drought', () => {
+    const now = 1_700_000_000_000;
+    const oldPlant = {
+      ...createInitialPlant(SUN_MOSS.id, now, 42),
+      healthStatus: 'dead' as const,
+      ageHours: SUN_MOSS.maxLifespanHours,
+    };
+    expect(diagnoseDeathCause(oldPlant, 60)?.title).toBe('Hết vòng đời tự nhiên');
+
+    const dryPlant = {
+      ...createInitialPlant(SUN_MOSS.id, now, 42),
+      healthStatus: 'dead' as const,
+      ageHours: 50,
+    };
+    expect(diagnoseDeathCause(dryPlant, 10)?.title).toBe('Đất quá khô hạn');
   });
 });

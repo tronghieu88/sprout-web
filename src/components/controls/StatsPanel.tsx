@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BUILTIN_SPECIES, type PlantState } from 'floragen';
-import { getSpeciesById } from '@/services/simulation';
+import { diagnoseDeathCause, getSpeciesById } from '@/services/simulation';
 import {
   Activity,
   BatteryCharging,
@@ -53,6 +53,7 @@ export function StatsPanel({ plant, soilMoisture }: StatsPanelProps) {
   const maxDays = (maxLifespanHours / 24).toFixed(0);
   const healthBadge = HEALTH_BADGE[plant.healthStatus] ?? HEALTH_BADGE.healthy;
   const isDrySoil = soilMoisture < 25;
+  const deathCause = diagnoseDeathCause(plant, soilMoisture);
 
   return (
     <section className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm space-y-3 text-left">
@@ -106,10 +107,19 @@ export function StatsPanel({ plant, soilMoisture }: StatsPanelProps) {
         />
       </div>
 
-      {isDrySoil && (
-        <div className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] font-medium text-orange-800">
-          Đất đang khô — hãy tưới nước để cây không bị mất sức!
+      {deathCause ? (
+        <div className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-2 text-[11px] text-stone-700">
+          <div className="font-semibold text-stone-800">
+            Nguyên nhân: {deathCause.title}
+          </div>
+          <div className="mt-0.5 text-stone-600">{deathCause.detail}</div>
         </div>
+      ) : (
+        isDrySoil && (
+          <div className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] font-medium text-orange-800">
+            Đất đang khô — hãy tưới nước để cây không bị mất sức!
+          </div>
+        )
       )}
 
       <div className="grid grid-cols-3 gap-1.5 border-t border-stone-100 pt-2.5 text-[11px]">

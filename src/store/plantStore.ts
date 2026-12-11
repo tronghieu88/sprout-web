@@ -60,7 +60,53 @@ function getActiveWeatherOverride(currentWeather: WeatherType): WeatherType | nu
   return null;
 }
 
-export const usePlantStore = create<PlantStoreState>((set, get) => ({
+export const usePlantStore = create<PlantStoreState>((set, get) => {
+  const syncWithScale = async (scale: number) => {
+    const { plant, environment, lastRealSyncAt, soilMoisture, weather } = get();
+    if (!plant) return;
+
+    const now = Date.now();
+    const { dayMode, weatherMode, envMode } = useSettingsStore.getState();
+    const weatherOverride = getActiveWeatherOverride(weather);
+    const {
+      state: synced,
+      events,
+      soilMoisture: nextMoisture,
+      weather: nextWeather,
+    } = syncPlantLive(
+      plant,
+      environment,
+      now,
+      scale,
+      lastRealSyncAt,
+      soilMoisture,
+      weatherOverride,
+      dayMode,
+      weatherMode === 'live',
+      envMode
+    );
+
+    if (
+      events.length === 0 &&
+      synced.lastUpdatedAt === plant.lastUpdatedAt &&
+      nextMoisture === soilMoisture &&
+      nextWeather === weather
+    ) {
+      return;
+    }
+
+    await savePlantState(synced, now, nextMoisture);
+    await appendEvents(events);
+    set((prev) => ({
+      plant: synced,
+      soilMoisture: nextMoisture,
+      weather: nextWeather,
+      lastRealSyncAt: now,
+      events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
+    }));
+  };
+
+  return {
   plant: null,
   soilMoisture: INITIAL_SOIL_MOISTURE,
   weather: 'sunny',
@@ -96,7 +142,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       }
 
       const now = Date.now();
-      const { timeScale, dayMode, weatherMode } = useSettingsStore.getState();
+      const { timeScale, dayMode, weatherMode, envMode } = useSettingsStore.getState();
       const lastReal = record.lastRealSyncAt ?? record.state.lastUpdatedAt;
       const savedMoisture = record.soilMoisture ?? INITIAL_SOIL_MOISTURE;
       const weatherOverride = getActiveWeatherOverride(get().weather);
@@ -115,7 +161,8 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
         savedMoisture,
         weatherOverride,
         dayMode,
-        weatherMode === 'live'
+        weatherMode === 'live',
+        envMode
       );
 
       if (
@@ -149,51 +196,11 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
   },
 
   syncOffline: async () => {
-    await get().syncLive();
+    await syncWithScale(useSettingsStore.getState().timeScale);
   },
 
   syncLive: async () => {
-    const { plant, environment, lastRealSyncAt, soilMoisture, weather } = get();
-    if (!plant) return;
-
-    const now = Date.now();
-    const { timeScale, dayMode, weatherMode } = useSettingsStore.getState();
-    const weatherOverride = getActiveWeatherOverride(weather);
-    const {
-      state: synced,
-      events,
-      soilMoisture: nextMoisture,
-      weather: nextWeather,
-    } = syncPlantLive(
-      plant,
-      environment,
-      now,
-      timeScale,
-      lastRealSyncAt,
-      soilMoisture,
-      weatherOverride,
-      dayMode,
-      weatherMode === 'live'
-    );
-
-    if (
-      events.length === 0 &&
-      synced.lastUpdatedAt === plant.lastUpdatedAt &&
-      nextMoisture === soilMoisture &&
-      nextWeather === weather
-    ) {
-      return;
-    }
-
-    await savePlantState(synced, now, nextMoisture);
-    await appendEvents(events);
-    set((prev) => ({
-      plant: synced,
-      soilMoisture: nextMoisture,
-      weather: nextWeather,
-      lastRealSyncAt: now,
-      events: [...events.slice().reverse(), ...prev.events].slice(0, 50),
-    }));
+    await syncWithScale(useSettingsStore.getState().timeScale);
   },
 
   refreshWeather: async () => {
@@ -287,7 +294,7 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
 
     const now = Date.now();
     const targetTimestamp = plant.lastUpdatedAt + hours * 60 * 60 * 1000;
-    const { dayMode, weatherMode } = useSettingsStore.getState();
+    const { dayMode, weatherMode, envMode } = useSettingsStore.getState();
     const weatherOverride = getActiveWeatherOverride(weather);
     const {
       state: nextPlant,
@@ -301,7 +308,8 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       soilMoisture,
       weatherOverride,
       dayMode,
-      weatherMode === 'live'
+      weatherMode === 'live',
+      envMode
     );
 
     await savePlantState(nextPlant, now, nextMoisture);
@@ -357,4 +365,5 @@ export const usePlantStore = create<PlantStoreState>((set, get) => ({
       lastRealSyncAt: now,
     });
   },
-}));
+};
+});

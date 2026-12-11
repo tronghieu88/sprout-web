@@ -17,6 +17,7 @@ import {
   getAutoWeatherForTimestamp,
   type WeatherType,
 } from '@/services/weather';
+import { computeAtmosphere, getCurrentLocalHourFloat } from '@/services/browserEnv';
 
 export const DEFAULT_ENVIRONMENT: EnvironmentSnapshot = {
   timestamp: Date.now(),
@@ -103,7 +104,8 @@ export function createOfflineEnvEstimator(
   seed = 42,
   weatherOverride: WeatherType | null = null,
   dayMode: 'auto' | 'day' | 'night' = 'auto',
-  skipTempOffset = false
+  skipTempOffset = false,
+  envMode: 'auto' | 'manual' = 'auto'
 ): {
   estimator: (timestamp: number) => EnvironmentSnapshot;
   getLastMoisture: () => number;
@@ -117,18 +119,39 @@ export function createOfflineEnvEstimator(
   const estimator = (timestamp: number): EnvironmentSnapshot => {
     const dtHours = Math.max(0, (timestamp - lastTs) / 3_600_000);
     lastTs = timestamp;
-    const hour = new Date(timestamp).getHours();
-    const isNight =
-      dayMode === 'night' ? true : dayMode === 'day' ? false : hour >= 22 || hour < 6;
     const weather = weatherOverride ?? getAutoWeatherForTimestamp(timestamp, seed);
     lastWeather = weather;
+
+    let lightLevel = baseEnv.lightLevel;
+    let tempLevel = baseEnv.tempLevel;
+    let isRestingCycle = baseEnv.isRestingCycle;
+
+    if (envMode === 'auto') {
+      const targetHour =
+        dayMode === 'day'
+          ? 12
+          : dayMode === 'night'
+            ? 23
+            : getCurrentLocalHourFloat(new Date(timestamp));
+      const atmo = computeAtmosphere(targetHour);
+      lightLevel = atmo.naturalLightLevel;
+      if (!skipTempOffset) {
+        tempLevel = atmo.naturalTempLevel;
+      }
+      isRestingCycle = atmo.isNight;
+    } else if (dayMode === 'day') {
+      isRestingCycle = false;
+    } else if (dayMode === 'night') {
+      isRestingCycle = true;
+    }
 
     const baseStepEnv: EnvironmentSnapshot = {
       ...baseEnv,
       timestamp,
       source: 'estimated',
-      lightLevel: isNight ? 10 : dayMode === 'day' ? 88 : baseEnv.lightLevel,
-      isRestingCycle: isNight,
+      lightLevel,
+      tempLevel,
+      isRestingCycle,
     };
     const weatherEnv = applyWeatherToEnvironment(baseStepEnv, weather, skipTempOffset);
     moisture = evaporateSoilMoisture(moisture, weatherEnv, dtHours, weather);
@@ -149,7 +172,8 @@ export function syncPlantOffline(
   soilMoisture = INITIAL_SOIL_MOISTURE,
   weatherOverride: WeatherType | null = null,
   dayMode: 'auto' | 'day' | 'night' = 'auto',
-  skipTempOffset = false
+  skipTempOffset = false,
+  envMode: 'auto' | 'manual' = 'auto'
 ): StepResult & { soilMoisture: number; weather: WeatherType } {
   const currentWeather =
     weatherOverride ?? getAutoWeatherForTimestamp(now, plant.personality.seed);
@@ -164,7 +188,8 @@ export function syncPlantOffline(
     plant.personality.seed,
     weatherOverride,
     dayMode,
-    skipTempOffset
+    skipTempOffset,
+    envMode
   );
   const res = simulateOffline(
     plant,
@@ -196,7 +221,8 @@ export function syncPlantLive(
   soilMoisture = INITIAL_SOIL_MOISTURE,
   weatherOverride: WeatherType | null = null,
   dayMode: 'auto' | 'day' | 'night' = 'auto',
-  skipTempOffset = false
+  skipTempOffset = false,
+  envMode: 'auto' | 'manual' = 'auto'
 ): StepResult & { soilMoisture: number; weather: WeatherType } {
   const activeWeather =
     weatherOverride ??
@@ -227,7 +253,8 @@ export function syncPlantLive(
       plant.personality.seed,
       weatherOverride,
       dayMode,
-      skipTempOffset
+      skipTempOffset,
+      envMode
     );
     const offlineResult = simulateOffline(
       current,
@@ -287,4 +314,67 @@ export function careForPlant(
   now = Date.now()
 ): StepResult {
   return applyCareAction(plant, action, now);
+}
+
+export interface DeathDiagnosis {
+  title: string;
+  detail: string;
+}
+
+/**
+ * Infers the most likely cause of death from plant lifespan, soil moisture, and stress memory.
+ */
+export function diagnoseDeathCause(
+  plant: PlantState,
+  soilMoisture: number
+): DeathDiagnosis | null {
+  if (plant.healthStatus !== 'dead') return null;
+
+  const species = getSpeciesById(plant.speciesId);
+  if (plant.ageHours >= species.maxLifespanHours) {
+    return {
+      title: 'Hết vòng đời tự nhiên',
+      detail: `Cây đã đạt tuổi thọ tối đa (${species.maxLifespanHours} giờ). Hãy gieo hạt mới để tiếp tục.`,
+    };
+  }
+
+  if (soilMoisture < 20) {
+    return {
+      title: 'Đất quá khô hạn',
+      detail: 'Độ ẩm đất xuống thấp kéo dài khiến rễ không hấp thụ được dinh dưỡng.',
+    };
+  }
+
+  const { darkStressHours, heatStressHours, coldStressHours } = plant.memory;
+  const maxStress = Math.max(darkStressHours, heatStressHours, coldStressHours);
+  if (maxStress >= 2) {
+    if (darkStressHours === maxStress) {
+      return {
+        title: 'Thiếu ánh sáng kéo dài',
+        detail: 'Cường độ sáng không đủ đáp ứng nhu cầu quang hợp của loài cây này.',
+      };
+    }
+    if (heatStressHours === maxStress) {
+      return {
+        title: 'Nhiệt độ quá cao',
+        detail: 'Môi trường nóng kéo dài làm cây mất năng lượng và suy kiệt.',
+      };
+    }
+    return {
+      title: 'Nhiệt độ quá thấp',
+      detail: 'Môi trường lạnh kéo dài làm cây ngừng phục hồi.',
+    };
+  }
+
+  if (plant.fatigue >= 90) {
+    return {
+      title: 'Kiệt sức vì thiếu nghỉ ngơi',
+      detail: 'Cây hoạt động liên tục không có chu kỳ nghỉ ngơi ban đêm.',
+    };
+  }
+
+  return {
+    title: 'Môi trường bất lợi kéo dài',
+    detail: 'Ánh sáng, nhiệt độ hoặc độ ẩm đất không phù hợp trong thời gian dài.',
+  };
 }

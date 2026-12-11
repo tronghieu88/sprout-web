@@ -18,6 +18,7 @@ import {
   type WeatherMode,
   type WeatherType,
 } from '@/services/weather';
+import { diagnoseDeathCause } from '@/services/simulation';
 import { PlantViewport } from '@/components/terrarium/PlantViewport';
 import { CareToolbar } from '@/components/controls/CareToolbar';
 import {
@@ -316,7 +317,10 @@ export function App() {
             {/* Right Column: Biological Stats + Dedicated Event Log */}
             <div className="space-y-4 order-3">
               <StatsPanel plant={displayedPlant} soilMoisture={soilMoisture} />
-              <EventLog events={events} />
+              <EventLog
+                events={events}
+                deathReason={diagnoseDeathCause(displayedPlant, soilMoisture)?.title ?? null}
+              />
             </div>
           </div>
         )}

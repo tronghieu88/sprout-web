@@ -3,6 +3,7 @@ import { ScrollText, Sprout } from 'lucide-react';
 
 interface EventLogProps {
   events: SimulationEvent[];
+  deathReason?: string | null;
 }
 
 const EVENT_LABELS: Record<SimulationEvent['type'], string> = {
@@ -33,7 +34,7 @@ const EVENT_DOT: Record<SimulationEvent['type'], string> = {
   died: 'bg-stone-500',
 };
 
-export function EventLog({ events }: EventLogProps) {
+export function EventLog({ events, deathReason }: EventLogProps) {
   return (
     <section className="flex flex-col rounded-2xl border border-stone-200/90 bg-white p-4 shadow-sm text-left">
       <div className="mb-2.5 flex items-center justify-between">
@@ -69,7 +70,11 @@ export function EventLog({ events }: EventLogProps) {
                     EVENT_DOT[ev.type] ?? 'bg-stone-400'
                   }`}
                 />
-                <span className="truncate">{EVENT_LABELS[ev.type] ?? ev.type}</span>
+                <span className="truncate">
+                  {ev.type === 'died' && deathReason
+                    ? `Cây đã héo chết (${deathReason})`
+                    : (EVENT_LABELS[ev.type] ?? ev.type)}
+                </span>
               </span>
               <span className="shrink-0 text-[10px] tabular-nums text-stone-400">
                 {new Date(ev.timestamp).toLocaleTimeString([], {
